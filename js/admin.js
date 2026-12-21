@@ -23,7 +23,8 @@ function toast(text) {
 }
 
 /* ---------- الاتصال بـ Supabase ---------- */
-let session = null, owner = false;
+let session = null, owner = false, perms = [];
+const can = k => owner || k === 'account' || perms.includes(k);
 try { session = JSON.parse(localStorage.getItem('etqan-admin')); } catch (e) { /* ignore */ }
 function setSession(s) {
     session = s;
@@ -165,7 +166,14 @@ function requestCard(r) {
     if (!owner) return h('article', { className: 'card' },
         h('div', { className: 'row' }, h('b', { className: 'grow' }, r.name), h('span', { className: 'badge' }, STATUS[r.status]), h('span', { className: 'muted' }, when(r.created_at))),
         [...info, ['الميعاد', r.appointment && when(r.appointment)], ['رد الإدارة', r.reply]].filter(x => x[1]).map(([k, v]) => h('div', { className: 'pre' }, h('span', { className: 'muted' }, k + ': '), v)),
-        h('a', { className: 'btn', href: 'tel:' + r.phone.replace(/[^\d+]/g, ''), dir: 'ltr' }, '📞 ' + r.phone));
+        h('a', { className: 'btn', href: 'tel:' + r.phone.replace(/[^\d+]/g, ''), dir: 'ltr' }, '📞 ' + r.phone),
+        can('decide') && r.status === 'new' && h('div', { className: 'row' }, ...[['accepted', '✓ قبول الطلب', 'primary grow'], ['rejected', '✕ رفض', 'danger grow']].map(([st, text, cls]) => h('button', { type: 'button', className: cls, onclick: async () => {
+            if (st === 'rejected' && !confirm('ترفض الطلب؟')) return;
+            try {
+                const ok = await api('/rest/v1/rpc/decide_request', { method: 'POST', body: JSON.stringify({ p_id: r.id, p_status: st }) });
+                await loadRequests(); drawRequests(); toast(ok ? 'تم ✅' : 'حد تاني سبقك على الطلب ده');
+            } catch (e) { console.error(e); toast('فشل الحفظ'); }
+        } }, text))));
     return h('article', { className: 'card' + (r.status === 'new' ? ' new' : '') },
         h('div', { className: 'row' }, h('b', { className: 'grow' }, r.name), h('span', { className: 'badge' }, SOURCE[r.source] || r.source), before ? h('span', { className: 'badge' }, `له ${before} طلب تاني`) : null, h('span', { className: 'muted' }, when(r.created_at))),
         info.filter(x => x[1]).map(([k, v]) => h('div', { className: 'pre' }, h('span', { className: 'muted' }, k + ': '), v)),
@@ -178,6 +186,7 @@ function requestCard(r) {
         h('div', { className: 'row' }, h('label', { className: 'grow' }, 'ميعاد الزيارة', appt), h('label', { className: 'grow' }, 'السعر المتفق عليه', price)),
         h('div', { className: 'row' }, h('div', { className: 'grow' }, status), h('div', { className: 'grow' }, notes),
             h('button', { onclick: () => printList([r]) }, 'طباعة'),
+            h('button', { type: 'button', className: 'primary', onclick: () => invoice(r) }, '🧾 فاتورة PDF'),
             h('button', { className: 'danger', onclick: async () => {
                 if (!confirm('تمسح الطلب نهائياً؟')) return;
                 try { await api('/rest/v1/requests?id=eq.' + r.id, { method: 'DELETE' }); requests = requests.filter(x => x !== r); drawRequests(); }
@@ -224,6 +233,52 @@ function printList(list) {
     $('print').replaceChildren(h('h2', {}, siteConfig.companyName + ' - الطلبات'),
         h('table', {}, h('tr', {}, ['التاريخ', 'الاسم', 'الجوال', 'المدينة', 'الخدمة', 'التفاصيل', 'الحالة', 'الميعاد', 'السعر'].map(t => h('th', {}, t))), rows));
     window.print();
+}
+const money = n => n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ريال';
+const sum = d => d.items.reduce((t, i) => t + (Number(i.qty) || 0) * (Number(i.price) || 0), 0);
+async function invoice(r) {
+    let saved;
+    try { saved = (await api('/rest/v1/invoices?request_id=eq.' + r.id))[0]; }
+    catch (e) { return toast('شغّل ملف features.sql الأول'); }
+    const d = saved ? saved.data : { name: r.name, phone: r.phone, city: r.city || '', items: [{ name: r.service || 'خدمة', qty: '1', price: String(r.price ?? '') }], discount: '' };
+    tab = 'invoice'; run++; reqList = null; statsBox = null;
+    $('title').textContent = 'فاتورة ' + r.name;
+    const save = h('button', { type: 'button', className: 'primary', onclick: async () => {
+        const net = sum(d) - (Number(d.discount) || 0);
+        if (!d.items.length || net < 0) return toast('راجع البنود والخصم');
+        save.disabled = true;
+        try {
+            const [row] = await api('/rest/v1/invoices?on_conflict=request_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify({ request_id: r.id, data: d }) });
+            dirty = false; await printInvoice(row);
+        } catch (e) { console.error(e); toast('فشل حفظ الفاتورة'); }
+        save.disabled = false;
+    } }, 'حفظ وتحميل PDF');
+    $('view').replaceChildren(
+        listEditor(d.items, [['name', 'البند'], ['qty', 'الكمية'], ['price', 'سعر الوحدة']], () => ({ name: '', qty: '1', price: '' }), 'بند جديد'),
+        h('div', { className: 'card' }, field(d, ['discount', 'الخصم (ريال)'])),
+        h('div', { className: 'row' }, save, h('button', { type: 'button', onclick: () => { dirty = false; show('requests'); } }, 'رجوع للطلبات')));
+    dirty = false;
+}
+async function printInvoice(row) {
+    const d = row.data, co = content.settings || {}, no = 'INV-' + String(row.id).padStart(5, '0');
+    const logo = h('img', { src: co.logoUrl || siteConfig.logoUrl, alt: '', style: 'width:80px;height:80px;object-fit:contain' });
+    const tr = (tag, cells) => h('tr', {}, cells.map(t => h(tag, { style: 'padding:9px;font-size:14px' }, String(t))));
+    const total = sum(d), off = Number(d.discount) || 0;
+    $('print').replaceChildren(h('div', { dir: 'rtl', style: 'padding:24px;line-height:1.9;color:#0b1d33' },
+        h('div', { style: 'display:flex;justify-content:space-between;align-items:center;border-bottom:4px solid #e3b341;padding-bottom:12px' },
+            h('div', {}, h('h1', {}, co.companyName || siteConfig.companyName), h('div', { dir: 'ltr', style: 'text-align:right' }, co.phone || siteConfig.phone)), logo),
+        h('h2', { style: 'margin:20px 0 8px' }, 'فاتورة ' + no),
+        h('p', {}, 'التاريخ: ' + new Date(row.created_at).toLocaleDateString('ar-EG')),
+        h('p', {}, 'العميل: ' + d.name), h('p', {}, 'الجوال: ' + d.phone), d.city && h('p', {}, 'العنوان: ' + d.city),
+        h('table', { style: 'margin:20px 0' }, tr('th', ['البند', 'الكمية', 'سعر الوحدة', 'المبلغ']),
+            d.items.map(i => tr('td', [i.name, i.qty, money(Number(i.price) || 0), money((Number(i.qty) || 0) * (Number(i.price) || 0))]))),
+        off ? h('p', {}, 'المجموع: ' + money(total)) : null, off ? h('p', {}, 'الخصم: ' + money(off)) : null,
+        h('h2', {}, 'الإجمالي: ' + money(total - off)),
+        h('p', { style: 'margin-top:40px;text-align:center' }, 'شكراً لثقتكم بنا')));
+    try { await logo.decode(); } catch (e) { logo.remove(); }
+    const title = document.title; document.title = no;
+    window.print();
+    document.title = title;
 }
 function addRequestForm() {
     const row = {};
@@ -366,20 +421,40 @@ const views = {
     }],
     team: ['الفريق والصلاحيات', async view => {
         const rpc = (n, b) => api('/rest/v1/rpc/' + n, { method: 'POST', body: JSON.stringify(b || {}) });
-        const list = await rpc('list_members');
-        const email = h('input', { type: 'email', dir: 'ltr', placeholder: 'user@example.com' });
-        view.append(h('div', { className: 'card' }, h('b', {}, 'إضافة مشاهد (يشوف الطلبات بس)'),
-            h('p', { className: 'muted' }, 'اعمل الحساب الأول من Supabase ‏> Authentication ‏> Add user، وبعدين اكتب إيميله هنا.'), email,
-            h('button', { className: 'primary', type: 'button', onclick: async () => {
-                try { if (await rpc('add_viewer', { p_email: email.value })) { await show('team'); toast('تمت الإضافة ✅'); } else toast('مفيش حساب بالإيميل ده'); }
-                catch (e) { toast('فشلت الإضافة'); }
-            } }, 'إضافة')),
-            ...list.map(m => h('div', { className: 'card' }, h('div', { className: 'row' }, h('span', { className: 'grow pre' }, m.email),
-                h('span', { className: 'badge' }, m.role === 'owner' ? 'أدمن أساسي' : 'مشاهد'),
-                m.role === 'viewer' && h('button', { className: 'danger', onclick: async () => {
-                    if (!confirm('تشيل صلاحية الحساب ده؟')) return;
-                    try { await rpc('remove_viewer', { p_id: m.user_id }); show('team'); } catch (e) { toast('فشل الحذف'); }
-                } }, 'إزالة')))));
+        const NAMES = { requests: 'يشوف الطلبات', decide: 'يقبل ويرفض الطلبات', ...Object.fromEntries(['texts', 'services', 'gallery', 'beforeAfter', 'faq', 'stats', 'settings'].map(k => [k, 'يعدّل: ' + views[k][0]])) };
+        const list = await rpc('list_team');
+        const email = h('input', { type: 'email', dir: 'ltr' });
+        const pass = h('input', { type: 'text', dir: 'ltr', autocomplete: 'off' });
+        const checks = Object.entries(NAMES).map(([k, t]) => [k, h('input', { type: 'checkbox', checked: k === 'requests' }), t]);
+        const save = h('button', { className: 'primary', type: 'button', onclick: async () => {
+            const chosen = checks.filter(c => c[1].checked).map(c => c[0]);
+            if (chosen.includes('decide') && !chosen.includes('requests')) chosen.push('requests');
+            if (!email.value || !chosen.length) return toast('اكتب الإيميل واختار صلاحية');
+            save.disabled = true;
+            try {
+                if (!(await rpc('set_perms', { p_email: email.value, p_perms: chosen }))) {
+                    if (pass.value.length < 8) { save.disabled = false; return toast('حساب جديد: اكتب كلمة سر 8 حروف على الأقل'); }
+                    await api('/functions/v1/team', { method: 'POST', body: JSON.stringify({ email: email.value.trim(), password: pass.value, perms: chosen }) });
+                }
+                await show('team'); toast('تم الحفظ ✅');
+            } catch (e) { console.error(e); toast('فشل الحفظ، راجع الإيميل وإن دالة team مرفوعة'); save.disabled = false; }
+        } }, 'حفظ');
+        view.append(h('div', { className: 'card' }, h('b', {}, 'إضافة شخص أو تعديل صلاحياته'),
+            h('label', {}, 'الإيميل', email), h('label', {}, 'كلمة السر (للحساب الجديد بس)', pass),
+            checks.map(([, c, t]) => h('label', { className: 'check' }, c, t)), save),
+            ...list.map(m => h('div', { className: 'card' }, h('b', { className: 'pre' }, m.email),
+                h('span', { className: 'muted' }, m.role === 'owner' ? 'أدمن أساسي: كل الصلاحيات' : m.perms.map(p => NAMES[p]).join('، ')),
+                m.role !== 'owner' && h('div', { className: 'row' },
+                    h('button', { type: 'button', onclick: () => { email.value = m.email; checks.forEach(([k, c]) => { c.checked = m.perms.includes(k); }); email.scrollIntoView({ block: 'center' }); } }, 'تعديل'),
+                    h('button', { type: 'button', className: 'danger', onclick: async () => {
+                        if (!confirm('تشيل صلاحيات الحساب ده؟')) return;
+                        try { await rpc('remove_viewer', { p_id: m.user_id }); show('team'); } catch (e) { toast('فشل الحذف'); }
+                    } }, 'إزالة')))));
+    }],
+    log: ['سجل العمليات', async view => {
+        const rows = await api('/rest/v1/audit_log?select=*&order=id.desc&limit=200');
+        const DO = { INSERT: 'أضاف', UPDATE: 'عدّل', DELETE: 'مسح' }, WHAT = { requests: 'طلب', site_content: 'محتوى', admins: 'عضو فريق', invoices: 'فاتورة' };
+        view.append(...(rows.length ? rows.map(x => h('div', { className: 'card' }, h('b', {}, `${DO[x.action]} ${WHAT[x.tbl]} ${x.target || ''}`), h('span', { className: 'muted pre' }, `${x.email} ، ${when(x.at)}`))) : [h('p', { className: 'card muted' }, 'لسه مفيش عمليات.')]));
     }],
     account: ['حسابي والتنبيهات', accountView],
     settings: ['الإعدادات', view => {
@@ -413,7 +488,7 @@ async function show(name) {
     if (mine === run) $('view').replaceChildren(box);
 }
 
-const ICON = { requests: '📥', texts: '📝', services: '🛠️', gallery: '🖼️', beforeAfter: '🔁', faq: '❓', stats: '📊', team: '👥', account: '👤', settings: '⚙️' };
+const ICON = { requests: '📥', texts: '📝', services: '🛠️', gallery: '🖼️', beforeAfter: '🔁', faq: '❓', stats: '📊', team: '👥', log: '🕘', account: '👤', settings: '⚙️' };
 async function start() {
     const call = n => api('/rest/v1/rpc/' + n, { method: 'POST', body: '{}' });
     let role;
@@ -421,12 +496,13 @@ async function start() {
     catch (e) { if (!e.message.startsWith('404')) throw e; role = (await call('is_admin')) ? 'owner' : null; } // قبل تشغيل roles.sql
     if (!role) { setSession(null); throw new Error('not-admin'); }
     owner = role === 'owner';
-    tab = 'requests';
-    $('role').textContent = owner ? 'أدمن أساسي' : 'مشاهد فقط';
+    perms = owner ? [] : await call('my_perms');
+    tab = Object.keys(views).find(can);
+    $('role').textContent = owner ? 'أدمن أساسي' : 'عضو فريق';
     const rows = await api('/rest/v1/site_content?select=key,value');
     content = Object.fromEntries(rows.map(r => [r.key, r.value]));
     $('login').hidden = true; $('app').hidden = false;
-    $('tabs').replaceChildren(...Object.entries(views).filter(([k]) => owner || k === 'requests' || k === 'account').map(([k, [label]]) => h('button', { 'data-tab': k, onclick: () => { if (!dirty || confirm('فيه تغييرات مش محفوظة، تسيبها؟')) show(k); } }, ICON[k] + ' ' + label)));
+    $('tabs').replaceChildren(...Object.entries(views).filter(([k]) => can(k)).map(([k, [label]]) => h('button', { 'data-tab': k, onclick: () => { if (!dirty || confirm('فيه تغييرات مش محفوظة، تسيبها؟')) show(k); } }, ICON[k] + ' ' + label)));
     show(tab);
 }
 function logout() { setSession(null); location.reload(); }
