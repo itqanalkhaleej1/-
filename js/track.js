@@ -43,7 +43,11 @@ cmsReady(() => {
                 if (!token) return;
                 const a = document.createElement('a');
                 a.className = 'btn'; a.href = 'verify.html?t=' + encodeURIComponent(token); a.textContent = '🧾 عرض وتحميل الفاتورة';
-                out.append(a);
+                const view = document.createElement('iframe');
+                view.src = a.href; view.title = 'الفاتورة';
+                view.style.cssText = 'width:100%;height:720px;border:0;border-radius:14px;margin-top:1rem';
+                a.textContent = 'فتح الفاتورة في صفحة كاملة';
+                out.append(view, a);
             }).catch(() => {});
         }).catch(() => { out.textContent = 'تعذر الاتصال، حاول بعد قليل.'; });
     }

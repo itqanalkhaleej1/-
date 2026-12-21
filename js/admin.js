@@ -261,6 +261,7 @@ async function invoice(r) {
         save.disabled = false;
     } }, 'حفظ وتحميل PDF');
     $('view').replaceChildren(
+        h('div', { className: 'card' }, field(d, ['tech', 'اسم الفني اللي نفّذ الشغل'])),
         listEditor(d.items, [['name', 'البند'], ['qty', 'الكمية'], ['price', 'سعر الوحدة']], () => ({ name: '', qty: '1', price: '' }), 'بند جديد'),
         h('div', { className: 'card' }, field(d, ['discount', 'الخصم (ريال)'])),
         h('div', { className: 'row' }, save, h('button', { type: 'button', onclick: () => { dirty = false; show('requests'); } }, 'رجوع للطلبات')));
@@ -283,7 +284,7 @@ async function printInvoice(row) {
         h('div', { className: 'inv-head' }, h('div', {}, h('h1', {}, co.companyName || siteConfig.companyName), h('p', {}, co.tagline || siteConfig.tagline)), logo),
         h('div', { className: 'inv-meta' },
             h('div', {}, h('small', {}, 'فاتورة إلى'), h('b', {}, d.name), h('p', { dir: 'ltr' }, d.phone), h('p', {}, d.city || '')),
-            h('div', {}, h('small', {}, 'رقم الفاتورة'), h('b', { dir: 'ltr' }, no), h('p', {}, new Date(row.created_at).toLocaleDateString('ar-EG', { dateStyle: 'long' })))),
+            h('div', {}, h('small', {}, 'رقم الفاتورة'), h('b', { dir: 'ltr' }, no), h('p', {}, new Date(row.created_at).toLocaleDateString('ar-EG', { dateStyle: 'long' })), d.tech ? h('p', {}, 'الفني: ' + d.tech) : null)),
         h('table', {}, tr('th', ['البند', 'الكمية', 'سعر الوحدة', 'المبلغ']),
             d.items.map(i => tr('td', [i.name, i.qty, money(Number(i.price) || 0), money((Number(i.qty) || 0) * (Number(i.price) || 0))]))),
         h('div', { className: 'inv-sum' }, line('المجموع', money(total)), off ? line('الخصم', money(off)) : null, line('الإجمالي', money(total - off), 'inv-total')),
@@ -561,7 +562,7 @@ async function start() {
     owner = role === 'owner';
     perms = owner ? [] : await call('my_perms');
     tab = Object.keys(views).find(can);
-    $('role').textContent = owner ? 'أدمن أساسي · نسخة 9' : 'عضو فريق · نسخة 9';
+    $('role').textContent = owner ? 'أدمن أساسي · نسخة 10' : 'عضو فريق · نسخة 10';
     const rows = await api('/rest/v1/site_content?select=key,value');
     content = Object.fromEntries(rows.map(r => [r.key, r.value]));
     $('login').hidden = true; $('app').hidden = false;

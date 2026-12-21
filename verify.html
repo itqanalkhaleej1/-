@@ -28,6 +28,9 @@ main{max-width:440px;margin:auto;background:#fff;border-radius:18px;padding:1.4r
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
         .then(function (rows) {
             var x = rows[0];
+            if (x) fetch(S.url.replace(/\/+$/, '') + '/rest/v1/rpc/verify_tech', { method: 'POST', headers: headers, body: JSON.stringify({ p_token: token }) })
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .then(function (tech) { var t = out.querySelector('table'); if (tech && t) { var p = document.createElement('p'); p.textContent = 'الفني: ' + tech; out.insertBefore(p, t); } });
             if (!x) return fail('❌ الفاتورة غير موجودة أو تم إلغاؤها');
             out.textContent = '';
             add('h2', '✅ تم التحقق من الفاتورة', 'ok');

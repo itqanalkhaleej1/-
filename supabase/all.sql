@@ -411,3 +411,9 @@ $$ select i.token from requests r join invoices i on i.request_id = r.id
      and char_length(regexp_replace(p_phone, '\D', '', 'g')) >= 7
    limit 1 $$;
 grant execute on function public.track_invoice(text, text) to anon, authenticated;
+
+-- اسم الفني في صفحة الفاتورة
+create or replace function public.verify_tech(p_token uuid) returns text
+language sql stable security definer set search_path = public as
+$$ select data->>'tech' from invoices where token = p_token $$;
+grant execute on function public.verify_tech(uuid) to anon, authenticated;
