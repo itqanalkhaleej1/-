@@ -39,6 +39,12 @@ cmsReady(() => {
             if (r.appointment && !['rejected', 'cancelled'].includes(r.status)) line('موعد الزيارة: ' + when(r.appointment));
             if (r.reply) line(r.reply);
             line('تاريخ الطلب: ' + when(r.created_at));
+            if (r.status === 'done') cmsRpc('track_invoice', { p_code: code.value, p_phone: phone.value }).then(token => {
+                if (!token) return;
+                const a = document.createElement('a');
+                a.className = 'btn'; a.href = 'verify.html?t=' + encodeURIComponent(token); a.textContent = '🧾 عرض وتحميل الفاتورة';
+                out.append(a);
+            }).catch(() => {});
         }).catch(() => { out.textContent = 'تعذر الاتصال، حاول بعد قليل.'; });
     }
     form.addEventListener('submit', e => { e.preventDefault(); search(); });

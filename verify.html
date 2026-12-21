@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<title>التحقق من الفاتورة | إتقان الخليج</title>
+<style>
+body{margin:0;font-family:Cairo,'Segoe UI',Tahoma,sans-serif;background:#0b1d33;color:#1c2a3a;padding:1.2rem;line-height:1.8}
+main{max-width:440px;margin:auto;background:#fff;border-radius:18px;padding:1.4rem;border-top:8px solid #e3b341;text-align:center}
+.ok{color:#157f3b}.bad{color:#b3261e}table{width:100%;border-collapse:collapse;margin:1rem 0}td{border-bottom:1px solid #ddd;padding:.4rem;text-align:right;overflow-wrap:anywhere}
+.dl{width:100%;padding:.8rem;border:0;border-radius:12px;background:#e3b341;color:#0b1d33;font:inherit;font-weight:700;cursor:pointer}
+@media print{@page{margin:0}body{background:#fff;padding:12mm}.dl{display:none}main{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<main id="out">جارٍ التحقق…</main>
+<script src="js/supabase-config.js"></script>
+<script>
+(function () {
+    var S = window.SUPABASE, out = document.getElementById('out');
+    var add = function (tag, text, cls) { var n = document.createElement(tag); n.textContent = text; if (cls) n.className = cls; out.append(n); return n; };
+    var money = function (n) { return n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ريال'; };
+    var fail = function (t) { out.textContent = ''; add('h2', t, 'bad'); };
+    var token = new URLSearchParams(location.search).get('t') || '';
+    if (!/^[0-9a-f-]{36}$/i.test(token)) return fail('❌ كود الفاتورة غير صحيح');
+    var headers = { apikey: S.anonKey, 'Content-Type': 'application/json' };
+    if (/^eyJ/.test(S.anonKey)) headers.Authorization = 'Bearer ' + S.anonKey;
+    fetch(S.url.replace(/\/+$/, '') + '/rest/v1/rpc/verify_invoice', { method: 'POST', headers: headers, body: JSON.stringify({ p_token: token }) })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (rows) {
+            var x = rows[0];
+            if (!x) return fail('❌ الفاتورة غير موجودة أو تم إلغاؤها');
+            out.textContent = '';
+            add('h2', '✅ تم التحقق من الفاتورة', 'ok');
+            add('p', 'إتقان الخليج');
+            add('h3', 'INV-' + String(x.id).padStart(5, '0'));
+            add('p', 'التاريخ: ' + new Date(x.created_at).toLocaleDateString('ar-EG'));
+            add('p', 'العميل: ' + x.name);
+            var table = add('table', ''), total = 0;
+            x.items.forEach(function (i) {
+                var sum = (Number(i.qty) || 0) * (Number(i.price) || 0), tr = table.insertRow();
+                total += sum;
+                [i.name, '× ' + i.qty, money(sum)].forEach(function (v) { tr.insertCell().textContent = v; });
+            });
+            if (Number(x.discount)) add('p', 'الخصم: ' + money(Number(x.discount)));
+            add('h2', 'الإجمالي: ' + money(total - (Number(x.discount) || 0)));
+            var b = add('button', '⬇️ تحميل PDF', 'dl');
+            b.onclick = function () { document.title = 'INV-' + String(x.id).padStart(5, '0'); window.print(); };
+        })
+        .catch(function () { fail('تعذر الاتصال، حاول تاني'); });
+})();
+</script>
+</body>
+</html>
