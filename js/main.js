@@ -118,7 +118,16 @@ cmsReady(() => {
             button.disabled = true;
             show('جارٍ الإرسال…', true);
             cmsSubmit({ source: 'form', name: name.trim(), phone: phone.trim(), city: city.trim(), service, details: details.trim(), location_url: locationUrl || null })
-                .then(() => { bookingForm.reset(); show('تم استلام طلبك ✅ وسنتواصل معك قريباً.', true); })
+                .then(code => {
+                    bookingForm.reset();
+                    show('تم استلام طلبك ✅ وسنتواصل معك قريباً.', true);
+                    if (!code) return;
+                    const link = document.createElement('a');
+                    link.href = (location.pathname.includes('/services/') ? '../' : '') + 'track.html';
+                    link.textContent = 'تابع حالة طلبك';
+                    link.style.textDecoration = 'underline';
+                    note.append(document.createElement('br'), 'رقم المتابعة: ' + code + ' (احتفظ به) — ', link);
+                })
                 .catch(() => show('تعذر إرسال الطلب، حاول بعد قليل أو اتصل بنا.', false))
                 .finally(() => { button.disabled = false; });
         });

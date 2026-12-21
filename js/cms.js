@@ -109,10 +109,37 @@
 
     window.cmsReady = function (fn) { ready.then(fn); };
     window.cmsEnabled = enabled;
+    function newCode() {
+        var abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        return [].map.call(crypto.getRandomValues(new Uint8Array(6)), function (n) { return abc[n % abc.length]; }).join('');
+    }
+    window.cmsRpc = function (name, args) {
+        return timed(base + '/rest/v1/rpc/' + name, { method: 'POST', headers: headers(), body: JSON.stringify(args) }, 12000)
+            .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+    };
+    // بيرجع رقم المتابعة
     window.cmsSubmit = function (row) {
+        row.code = newCode();
         row.page = location.pathname.split('/').pop() || 'index.html';
-        return timed(base + '/rest/v1/requests', {
-            method: 'POST', headers: headers({ Prefer: 'return=minimal' }), body: JSON.stringify(row)
-        }, 12000).then(function (r) { if (!r.ok) throw new Error(r.status); });
+        function post() {
+            return timed(base + '/rest/v1/requests', {
+                method: 'POST', headers: headers({ Prefer: 'return=minimal' }), body: JSON.stringify(row)
+            }, 12000);
+        }
+        return post().then(function (r) {
+            // قاعدة البيانات لسه من غير upgrade.sql: نبعت من غير رقم متابعة
+            if (r.status === 400 && row.code) { delete row.code; return post(); }
+            return r;
+        }).then(function (r) {
+            if (!r.ok) throw new Error(r.status);
+            if (row.code) {
+                try {
+                    var mine = JSON.parse(localStorage.getItem('etqan-mine') || '[]');
+                    mine.unshift({ code: row.code, phone: row.phone });
+                    localStorage.setItem('etqan-mine', JSON.stringify(mine.slice(0, 5)));
+                } catch (e) { /* ignore */ }
+            }
+            return row.code || '';
+        });
     };
 })();

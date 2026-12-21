@@ -354,10 +354,14 @@
             [1300, 2600, 3900].forEach((ms, n) => setTimeout(() => { if (run === token && st[n]) st[n].classList.add('ok'); }, ms));
             const id = 'FX-' + Math.floor(1000 + Math.random() * 9000);
             const save = window.cmsEnabled
-                ? window.cmsSubmit({ source: 'assistant', name: ans['الاسم'], phone: ans['الجوال'], city: ans['العنوان'], service: ans['الخدمة'], place: ans['المكان'], priority: ans['الأولوية'], details: 'رقم الطلب: ' + id }).then(() => true, () => false)
+                ? window.cmsSubmit({ source: 'assistant', name: ans['الاسم'], phone: ans['الجوال'], city: ans['العنوان'], service: ans['الخدمة'], place: ans['المكان'], priority: ans['الأولوية'], details: null }).then(code => code, () => false)
                 : Promise.resolve(null);
             const wait = new Promise(r => setTimeout(r, 4000));
-            Promise.all([save, wait]).then(([saved]) => { if (run === token) result(id, saved); });
+            Promise.all([save, wait]).then(([code]) => {
+                if (run !== token) return;
+                const saved = code === null ? null : code !== false;
+                result(code || id, saved);
+            });
         }
         function result(id, saved) {
             const urgent = ans['الأولوية'].startsWith('عاجل');
@@ -371,9 +375,9 @@
                 bot(saved === true ? `شكراً <b>${esc(first)}</b>، تم استلام طلبك ✅ وسنتواصل معك قريباً.`
                     : saved === false ? `تعذر تسجيل الطلب يا <b>${esc(first)}</b>، أرسله عبر واتساب أو اتصل بنا.`
                     : `شكراً <b>${esc(first)}</b>، طلبك جاهز! اضغط إرسال عبر واتساب لتأكيده.`) +
-                `<div class="fx-ticket"><h4>${ico('check', 18)}فاتورة الطلب ${id}</h4>${row('الخدمة')}${row('المكان')}${row('الأولوية')}${row('الاسم')}${row('العنوان')}` +
+                `<div class="fx-ticket"><h4>${ico('check', 18)}${saved === true ? 'رقم المتابعة' : 'فاتورة الطلب'} ${id}</h4>${row('الخدمة')}${row('المكان')}${row('الأولوية')}${row('الاسم')}${row('العنوان')}` +
                 `<div class="fx-row" style="font-size:.88rem;color:#8be8ff">التصنيف: ${urgent ? 'أولوية عالية' : 'عادي'}</div></div>` +
-                `<div class="fx-act">${links}<button id="fxAgain">طلب جديد</button></div>`
+                `<div class="fx-act">${links}${saved === true ? '<a href="' + (location.pathname.includes('/services/') ? '../' : '') + 'track.html">تابع حالة طلبك</a>' : ''}<button id="fxAgain">طلب جديد</button></div>`
             );
             $('#fxAgain', panel).onclick = () => { token++; ans = {}; ansIcon = {}; i = 0; ask(); };
         }

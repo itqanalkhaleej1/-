@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="admin.webmanifest">
+<link rel="apple-touch-icon" href="admin-icon.png">
+<link rel="icon" href="admin-icon.png">
+<meta name="theme-color" content="#0b1d33">
 <title>لوحة التحكم | إتقان الخليج</title>
 <style>
 :root{--navy:#0b1d33;--gold:#e3b341;--bg:#f3efe6;--line:#e2ddd0;--muted:#5d6b7c}
@@ -37,6 +41,13 @@ label{font-weight:700;font-size:.82rem;color:var(--muted);display:grid;gap:.25re
 img.thumb{width:72px;height:56px;object-fit:cover;border-radius:8px}
 .savebar{position:sticky;bottom:0;background:var(--bg);padding:.7rem 0;display:flex;gap:.5rem}
 #toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:.6rem 1rem;border-radius:10px;max-width:90vw}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:.5rem}
+.tile{display:grid;gap:.2rem;text-align:center;padding:.8rem .4rem}
+.tile b{font-size:1.5rem;color:var(--navy)}.tile span{font-size:.75rem;color:var(--muted)}
+summary{cursor:pointer;font-weight:700}details[open]{display:grid;gap:.6rem}
+#print{display:none}
+@media print{#app,#login,#toast{display:none!important}#print{display:block;background:#fff}
+#print table{width:100%;border-collapse:collapse;font-size:11px}#print td,#print th{border:1px solid #999;padding:4px;text-align:right}}
 </style>
 </head>
 <body>
@@ -55,6 +66,7 @@ img.thumb{width:72px;height:56px;object-fit:cover;border-radius:8px}
     <nav id="tabs"></nav>
     <main id="view"></main>
 </div>
+<div id="print"></div>
 <div id="toast" role="status" hidden></div>
 <script src="js/supabase-config.js"></script>
 <script src="js/config.js"></script>

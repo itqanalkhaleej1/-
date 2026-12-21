@@ -122,8 +122,8 @@ function listEditor(items, fields, makeNew, addLabel) {
 }
 
 /* ---------- الطلبات ---------- */
-const STATUS = { new: 'جديد', contacted: 'تم التواصل', in_progress: 'جاري التنفيذ', done: 'خلص', cancelled: 'ملغي' };
-let requests = [], filter = '', query = '', lastId = null, reqList = null;
+const STATUS = { new: 'جديد', accepted: 'مقبول', contacted: 'تم التواصل', in_progress: 'جاري التنفيذ', done: 'خلص', rejected: 'مرفوض', cancelled: 'ملغي' };
+let requests = [], period = '', statsBox = null, filter = '', query = '', lastId = null, reqList = null;
 const when = d => new Date(d).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' });
 function beep() {
     try {
@@ -137,7 +137,7 @@ async function loadRequests() {
     const max = requests.reduce((m, r) => Math.max(m, r.id), 0);
     if (lastId !== null && max > lastId) {
         beep(); toast('وصل طلب جديد 🔔');
-        if (window.Notification && Notification.permission === 'granted') new Notification('طلب جديد على الموقع');
+        try { if (window.Notification && Notification.permission === 'granted') new Notification('طلب جديد على الموقع'); } catch (e) { /* أندرويد */ }
     }
     lastId = max;
     const n = requests.filter(r => r.status === 'new').length;
@@ -153,31 +153,115 @@ function requestCard(r) {
     const status = h('select', { onchange: async () => { await patch({ status: status.value }); drawRequests(); } }, Object.entries(STATUS).map(([v, t]) => h('option', { value: v }, t)));
     status.value = r.status;
     const notes = h('input', { value: r.notes || '', placeholder: 'ملاحظاتك على الطلب', onchange: () => patch({ notes: notes.value }) });
-    const info = [['المدينة / العنوان', r.city], ['الخدمة', r.service], ['المكان', r.place], ['الأولوية', r.priority], ['التفاصيل', r.details]];
+    const appt = h('input', { type: 'datetime-local', value: toLocal(r.appointment), onchange: async () => { await patch({ appointment: appt.value ? new Date(appt.value).toISOString() : null }); drawRequests(); } });
+    const price = h('input', { type: 'number', min: 0, step: 'any', value: r.price ?? '', placeholder: 'ريال', onchange: async () => { await patch({ price: price.value === '' ? null : Number(price.value) }); drawStats(); } });
+    const before = requests.filter(x => x !== r && phoneKey(x.phone) === phoneKey(r.phone)).length;
+    const reply = h('input', { value: r.reply || '', maxLength: 500, placeholder: 'رسالة يشوفها العميل في صفحة التتبع', onchange: () => patch({ reply: reply.value }) });
+    const decide = async st => { await patch({ status: st }); drawRequests(); };
+    const message = () => [`أهلاً ${r.name}، بخصوص طلبك من ${content.settings?.companyName || siteConfig.companyName}:`,
+        r.status === 'accepted' ? 'تم قبول طلبك ✅' : r.status === 'rejected' ? 'نعتذر، لا يمكننا تنفيذ الطلب حالياً.' : 'حالة الطلب: ' + STATUS[r.status],
+        r.appointment ? 'موعد الزيارة: ' + when(r.appointment) : '', r.reply || '', r.code ? 'رقم المتابعة: ' + r.code : ''].filter(Boolean).join('\n');
+    const info = [['رقم المتابعة', r.code], ['المدينة / العنوان', r.city], ['الخدمة', r.service], ['المكان', r.place], ['الأولوية', r.priority], ['التفاصيل', r.details]];
     return h('article', { className: 'card' + (r.status === 'new' ? ' new' : '') },
-        h('div', { className: 'row' }, h('b', { className: 'grow' }, r.name), h('span', { className: 'badge' }, r.source === 'assistant' ? 'المساعد الذكي' : 'نموذج'), h('span', { className: 'muted' }, when(r.created_at))),
+        h('div', { className: 'row' }, h('b', { className: 'grow' }, r.name), h('span', { className: 'badge' }, SOURCE[r.source] || r.source), before ? h('span', { className: 'badge' }, `له ${before} طلب تاني`) : null, h('span', { className: 'muted' }, when(r.created_at))),
         info.filter(x => x[1]).map(([k, v]) => h('div', { className: 'pre' }, h('span', { className: 'muted' }, k + ': '), v)),
         h('div', { className: 'row' },
             h('a', { className: 'btn primary', href: 'tel:' + r.phone.replace(/[^\d+]/g, ''), dir: 'ltr' }, '📞 ' + r.phone),
-            h('a', { className: 'btn', href: 'https://wa.me/' + digits, target: '_blank', rel: 'noopener' }, 'واتساب'),
+            h('button', { type: 'button', onclick: () => window.open('https://wa.me/' + digits + '?text=' + encodeURIComponent(message()), '_blank', 'noopener') }, 'أبلغه بالواتساب'),
             r.location_url && r.location_url.startsWith('https://www.google.com/maps') ? h('a', { className: 'btn', href: r.location_url, target: '_blank', rel: 'noopener' }, '📍 الموقع') : null),
+        r.status === 'new' ? h('div', { className: 'row' }, h('button', { className: 'primary grow', onclick: () => decide('accepted') }, '✓ قبول الطلب'), h('button', { className: 'danger grow', onclick: () => { if (confirm('ترفض الطلب؟')) decide('rejected'); } }, '✕ رفض')) : null,
+        h('label', {}, 'رد للعميل', reply),
+        h('div', { className: 'row' }, h('label', { className: 'grow' }, 'ميعاد الزيارة', appt), h('label', { className: 'grow' }, 'السعر المتفق عليه', price)),
         h('div', { className: 'row' }, h('div', { className: 'grow' }, status), h('div', { className: 'grow' }, notes),
+            h('button', { onclick: () => printList([r]) }, 'طباعة'),
             h('button', { className: 'danger', onclick: async () => {
                 if (!confirm('تمسح الطلب نهائياً؟')) return;
                 try { await api('/rest/v1/requests?id=eq.' + r.id, { method: 'DELETE' }); requests = requests.filter(x => x !== r); drawRequests(); }
                 catch (e) { toast('فشل المسح'); }
             } }, 'مسح')));
 }
-function drawRequests() {
-    if (!reqList) return;
+const SOURCE = { form: 'نموذج', assistant: 'المساعد الذكي', manual: 'يدوي' };
+const phoneKey = p => p.replace(/\D/g, '').slice(-9);
+const day = d => new Date(d).toDateString();
+const toLocal = d => { if (!d) return ''; const x = new Date(d); return new Date(x - x.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+const PERIODS = {
+    '': ['كل الوقت', () => true],
+    today: ['طلبات النهارده', r => day(r.created_at) === day(Date.now())],
+    week: ['آخر 7 أيام', r => Date.now() - new Date(r.created_at) < 7 * 864e5],
+    month: ['آخر 30 يوم', r => Date.now() - new Date(r.created_at) < 30 * 864e5],
+    visits: ['زيارات النهارده وبكرة', r => r.appointment && [day(Date.now()), day(Date.now() + 864e5)].includes(day(r.appointment))]
+};
+function visible() {
     const q = query.trim().toLowerCase();
-    const list = requests.filter(r => (!filter || r.status === filter) && (!q || [r.name, r.phone, r.city, r.service, r.details].join(' ').toLowerCase().includes(q)));
+    const list = requests.filter(r => (!filter || r.status === filter) && PERIODS[period][1](r) && (!q || [r.name, r.phone, r.city, r.service, r.details, r.notes].join(' ').toLowerCase().includes(q)));
+    if (period === 'visits') list.sort((a, b) => new Date(a.appointment) - new Date(b.appointment));
+    return list;
+}
+function drawStats() {
+    if (!statsBox) return;
+    const count = f => requests.filter(f).length;
+    const total = requests.filter(r => r.status === 'done' && PERIODS.month[1](r)).reduce((t, r) => t + Number(r.price || 0), 0);
+    const tile = (label, value, st, pr) => h('button', { className: 'tile', onclick: () => { filter = st; period = pr; show('requests'); } }, h('b', {}, String(value)), h('span', {}, label));
+    statsBox.replaceChildren(
+        tile('جديد', count(r => r.status === 'new'), 'new', ''),
+        tile('النهارده', count(PERIODS.today[1]), '', 'today'),
+        tile('زيارات قريبة', count(PERIODS.visits[1]), '', 'visits'),
+        tile('جاري التنفيذ', count(r => r.status === 'in_progress'), 'in_progress', ''),
+        tile('ريال من طلبات 30 يوم خلصت', total.toLocaleString('en'), 'done', 'month'));
+}
+function drawRequests() {
+    drawStats();
+    if (!reqList) return;
+    const list = visible();
     reqList.replaceChildren(...(list.length ? list.map(requestCard) : [h('p', { className: 'card muted' }, 'مفيش طلبات هنا.')]));
 }
+function printList(list) {
+    const rows = list.map(r => h('tr', {}, [when(r.created_at), r.name, r.phone, r.city, r.service, r.details, STATUS[r.status], r.appointment ? when(r.appointment) : '', r.price ?? ''].map(v => h('td', {}, String(v ?? '')))));
+    $('print').replaceChildren(h('h2', {}, siteConfig.companyName + ' - الطلبات'),
+        h('table', {}, h('tr', {}, ['التاريخ', 'الاسم', 'الجوال', 'المدينة', 'الخدمة', 'التفاصيل', 'الحالة', 'الميعاد', 'السعر'].map(t => h('th', {}, t))), rows));
+    window.print();
+}
+function addRequestForm() {
+    const row = {};
+    const fields = [['name', 'اسم العميل'], ['phone', 'رقم الجوال'], ['city', 'المدينة'], ['service', 'الخدمة', 'select', () => [...(content.services || siteConfig.services).map(s => [s.name, s.name]), ['أخرى', 'أخرى']]], ['details', 'التفاصيل', 'area']];
+    const inputs = fields.map(f => field(row, f));
+    dirty = false;
+    const add = h('button', { className: 'primary', type: 'button', onclick: async () => {
+        if ((row.name || '').length < 2 || (row.phone || '').replace(/\D/g, '').length < 7) return toast('اكتب الاسم ورقم الجوال');
+        add.disabled = true;
+        try { await api('/rest/v1/requests', { method: 'POST', body: JSON.stringify({ ...row, source: 'manual', code: Math.random().toString(36).slice(2, 8).toUpperCase().padEnd(6, 'X') }) }); dirty = false; await show('requests'); toast('تم إضافة الطلب ✅'); }
+        catch (e) { console.error(e); toast('فشل الإضافة، اتأكد إنك شغلت upgrade.sql'); add.disabled = false; }
+    } }, 'إضافة الطلب');
+    return h('details', { className: 'card' }, h('summary', {}, '+ طلب جديد (عميل اتصل بالتليفون)'), inputs, add);
+}
+async function accountView(view) {
+    const pass = h('input', { type: 'password', autocomplete: 'new-password' });
+    view.append(h('div', { className: 'card' }, h('label', {}, 'كلمة سر جديدة (8 حروف على الأقل)', pass),
+        h('button', { className: 'primary', type: 'button', onclick: async () => {
+            if (pass.value.length < 8) return toast('كلمة السر قصيرة');
+            try { await api('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password: pass.value }) }); pass.value = ''; toast('اتغيرت ✅'); }
+            catch (e) { console.error(e); toast('فشل تغيير كلمة السر'); }
+        } }, 'تغيير كلمة السر')));
+    let tg = {};
+    try { tg = (await api('/rest/v1/private_settings?select=value&key=eq.telegram'))[0]?.value || {}; }
+    catch (e) { return view.append(h('p', { className: 'card danger' }, 'تنبيه تليجرام محتاج تشغل ملف upgrade.sql الأول.')); }
+    const inputs = [['token', 'Bot Token (من BotFather)'], ['chat', 'Chat ID']].map(f => field(tg, f));
+    dirty = false;
+    view.append(h('div', { className: 'card' }, h('b', {}, 'تنبيه تليجرام بكل طلب جديد'), inputs,
+        h('button', { className: 'primary', type: 'button', onclick: async () => {
+            try {
+                await api('/rest/v1/private_settings?on_conflict=key', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ key: 'telegram', value: tg }) });
+                dirty = false;
+                const ok = await api('/rest/v1/rpc/test_telegram', { method: 'POST', body: '{}' });
+                toast(ok ? 'اتحفظ، وبعتنا رسالة تجربة' : 'راجع الـ Token والـ Chat ID');
+            } catch (e) { console.error(e); toast('فشل الحفظ'); }
+        } }, 'حفظ وإرسال تجربة')));
+}
+
 function exportCsv() {
-    const cols = ['created_at', 'name', 'phone', 'city', 'service', 'place', 'priority', 'details', 'status', 'notes', 'location_url'];
+    const cols = ['code', 'reply', 'created_at', 'name', 'phone', 'city', 'service', 'place', 'priority', 'details', 'status', 'appointment', 'price', 'notes', 'location_url'];
     const cell = v => { let s = String(v == null ? '' : v); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-    const csv = '\ufeff' + [cols.join(','), ...requests.map(r => cols.map(c => cell(r[c])).join(','))].join('\r\n');
+    const csv = '\ufeff' + [cols.join(','), ...visible().map(r => cols.map(c => cell(r[c])).join(','))].join('\r\n');
     const a = h('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv' })), download: 'requests.csv' });
     a.click();
 }
@@ -237,8 +321,12 @@ const views = {
         const sel = h('select', { onchange: () => { filter = sel.value; drawRequests(); } }, h('option', { value: '' }, 'كل الحالات'), Object.entries(STATUS).map(([v, t]) => h('option', { value: v }, t)));
         sel.value = filter;
         const search = h('input', { type: 'search', value: query, placeholder: 'بحث بالاسم أو الرقم…', oninput: () => { query = search.value; drawRequests(); } });
+        const range = h('select', { onchange: () => { period = range.value; drawRequests(); } }, Object.entries(PERIODS).map(([v, [t]]) => h('option', { value: v }, t)));
+        range.value = period;
         reqList = h('div', { style: 'display:grid;gap:.8rem' });
-        view.append(h('div', { className: 'row' }, h('div', { className: 'grow' }, search), h('div', {}, sel), h('button', { onclick: exportCsv }, 'تصدير Excel (CSV)'),
+        statsBox = h('div', { className: 'tiles' });
+        view.append(statsBox, addRequestForm());
+        view.append(h('div', { className: 'row' }, h('div', { className: 'grow' }, search), h('div', {}, sel), h('div', {}, range), h('button', { onclick: exportCsv }, 'تصدير Excel (CSV)'), h('button', { onclick: () => printList(visible()) }, 'طباعة'),
             window.Notification && Notification.permission === 'default' ? h('button', { onclick: e => { Notification.requestPermission(); e.target.remove(); } }, '🔔 فعّل الإشعارات') : null), reqList);
         drawRequests();
     }],
@@ -271,6 +359,7 @@ const views = {
         const items = content.stats ? clone(content.stats) : [...doc.querySelectorAll('.stat-item')].map(n => ({ value: n.querySelector('h3').textContent.trim(), label: n.querySelector('p').textContent.trim(), icon: n.querySelector('i').className }));
         listView(view, 'stats', items, [['value', 'الرقم (مثال: +215)'], ['label', 'الوصف']], () => ({ value: '', label: '', icon: 'fas fa-star' }), 'رقم جديد');
     }],
+    account: ['حسابي والتنبيهات', accountView],
     settings: ['الإعدادات', view => {
         const s = clone(content.settings || {});
         ['companyName', 'tagline', 'logoUrl', 'phone', 'whatsapp'].forEach(k => { if (s[k] == null) s[k] = siteConfig[k].trim(); });
@@ -290,7 +379,7 @@ const views = {
 
 let tab = 'requests', run = 0;
 async function show(name) {
-    tab = name; dirty = false; reqList = null;
+    tab = name; dirty = false; reqList = null; statsBox = null;
     const mine = ++run;
     [...$('tabs').children].forEach(b => b.classList.toggle('on', b.dataset.tab === name));
     $('view').replaceChildren(h('p', { className: 'muted' }, 'جارٍ التحميل…'));
@@ -326,6 +415,7 @@ setInterval(async () => {
         await loadRequests();
         // مانعيدش رسم القائمة وإنت بتكتب ملاحظة
         if (tab === 'requests' && !reqList?.contains(document.activeElement)) drawRequests();
+        else drawStats();
     } catch (e) { /* ignore */ }
 }, 20000);
 })();
