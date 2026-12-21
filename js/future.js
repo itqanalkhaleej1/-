@@ -361,6 +361,7 @@
                 if (run !== token) return;
                 const saved = code === null ? null : code !== false;
                 result(code || id, saved);
+                if (saved && code) window.showTicket(code, [['الاسم', ans['الاسم']], ['الجوال', ans['الجوال']], ['الخدمة', ans['الخدمة']]]);
             });
         }
         function result(id, saved) {

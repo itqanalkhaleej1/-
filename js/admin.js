@@ -23,7 +23,7 @@ function toast(text) {
 }
 
 /* ---------- الاتصال بـ Supabase ---------- */
-let session = null;
+let session = null, owner = false;
 try { session = JSON.parse(localStorage.getItem('etqan-admin')); } catch (e) { /* ignore */ }
 function setSession(s) {
     session = s;
@@ -162,6 +162,10 @@ function requestCard(r) {
         r.status === 'accepted' ? 'تم قبول طلبك ✅' : r.status === 'rejected' ? 'نعتذر، لا يمكننا تنفيذ الطلب حالياً.' : 'حالة الطلب: ' + STATUS[r.status],
         r.appointment ? 'موعد الزيارة: ' + when(r.appointment) : '', r.reply || '', r.code ? 'رقم المتابعة: ' + r.code : ''].filter(Boolean).join('\n');
     const info = [['رقم المتابعة', r.code], ['المدينة / العنوان', r.city], ['الخدمة', r.service], ['المكان', r.place], ['الأولوية', r.priority], ['التفاصيل', r.details]];
+    if (!owner) return h('article', { className: 'card' },
+        h('div', { className: 'row' }, h('b', { className: 'grow' }, r.name), h('span', { className: 'badge' }, STATUS[r.status]), h('span', { className: 'muted' }, when(r.created_at))),
+        [...info, ['الميعاد', r.appointment && when(r.appointment)], ['رد الإدارة', r.reply]].filter(x => x[1]).map(([k, v]) => h('div', { className: 'pre' }, h('span', { className: 'muted' }, k + ': '), v)),
+        h('a', { className: 'btn', href: 'tel:' + r.phone.replace(/[^\d+]/g, ''), dir: 'ltr' }, '📞 ' + r.phone));
     return h('article', { className: 'card' + (r.status === 'new' ? ' new' : '') },
         h('div', { className: 'row' }, h('b', { className: 'grow' }, r.name), h('span', { className: 'badge' }, SOURCE[r.source] || r.source), before ? h('span', { className: 'badge' }, `له ${before} طلب تاني`) : null, h('span', { className: 'muted' }, when(r.created_at))),
         info.filter(x => x[1]).map(([k, v]) => h('div', { className: 'pre' }, h('span', { className: 'muted' }, k + ': '), v)),
@@ -207,7 +211,7 @@ function drawStats() {
         tile('النهارده', count(PERIODS.today[1]), '', 'today'),
         tile('زيارات قريبة', count(PERIODS.visits[1]), '', 'visits'),
         tile('جاري التنفيذ', count(r => r.status === 'in_progress'), 'in_progress', ''),
-        tile('ريال من طلبات 30 يوم خلصت', total.toLocaleString('en'), 'done', 'month'));
+        ...(owner ? [tile('ريال من طلبات 30 يوم خلصت', total.toLocaleString('en'), 'done', 'month')] : []));
 }
 function drawRequests() {
     drawStats();
@@ -242,6 +246,7 @@ async function accountView(view) {
             try { await api('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password: pass.value }) }); pass.value = ''; toast('اتغيرت ✅'); }
             catch (e) { console.error(e); toast('فشل تغيير كلمة السر'); }
         } }, 'تغيير كلمة السر')));
+    if (!owner) return;
     let tg = {};
     try { tg = (await api('/rest/v1/private_settings?select=value&key=eq.telegram'))[0]?.value || {}; }
     catch (e) { return view.append(h('p', { className: 'card danger' }, 'تنبيه تليجرام محتاج تشغل ملف upgrade.sql الأول.')); }
@@ -325,8 +330,8 @@ const views = {
         range.value = period;
         reqList = h('div', { style: 'display:grid;gap:.8rem' });
         statsBox = h('div', { className: 'tiles' });
-        view.append(statsBox, addRequestForm());
-        view.append(h('div', { className: 'row' }, h('div', { className: 'grow' }, search), h('div', {}, sel), h('div', {}, range), h('button', { onclick: exportCsv }, 'تصدير Excel (CSV)'), h('button', { onclick: () => printList(visible()) }, 'طباعة'),
+        view.append(statsBox, ...(owner ? [addRequestForm()] : []));
+        view.append(h('div', { className: 'row' }, h('div', { className: 'grow' }, search), h('div', {}, sel), h('div', {}, range), owner && h('button', { onclick: exportCsv }, 'تصدير Excel (CSV)'), owner && h('button', { onclick: () => printList(visible()) }, 'طباعة'),
             window.Notification && Notification.permission === 'default' ? h('button', { onclick: e => { Notification.requestPermission(); e.target.remove(); } }, '🔔 فعّل الإشعارات') : null), reqList);
         drawRequests();
     }],
@@ -359,6 +364,23 @@ const views = {
         const items = content.stats ? clone(content.stats) : [...doc.querySelectorAll('.stat-item')].map(n => ({ value: n.querySelector('h3').textContent.trim(), label: n.querySelector('p').textContent.trim(), icon: n.querySelector('i').className }));
         listView(view, 'stats', items, [['value', 'الرقم (مثال: +215)'], ['label', 'الوصف']], () => ({ value: '', label: '', icon: 'fas fa-star' }), 'رقم جديد');
     }],
+    team: ['الفريق والصلاحيات', async view => {
+        const rpc = (n, b) => api('/rest/v1/rpc/' + n, { method: 'POST', body: JSON.stringify(b || {}) });
+        const list = await rpc('list_members');
+        const email = h('input', { type: 'email', dir: 'ltr', placeholder: 'user@example.com' });
+        view.append(h('div', { className: 'card' }, h('b', {}, 'إضافة مشاهد (يشوف الطلبات بس)'),
+            h('p', { className: 'muted' }, 'اعمل الحساب الأول من Supabase ‏> Authentication ‏> Add user، وبعدين اكتب إيميله هنا.'), email,
+            h('button', { className: 'primary', type: 'button', onclick: async () => {
+                try { if (await rpc('add_viewer', { p_email: email.value })) { await show('team'); toast('تمت الإضافة ✅'); } else toast('مفيش حساب بالإيميل ده'); }
+                catch (e) { toast('فشلت الإضافة'); }
+            } }, 'إضافة')),
+            ...list.map(m => h('div', { className: 'card' }, h('div', { className: 'row' }, h('span', { className: 'grow pre' }, m.email),
+                h('span', { className: 'badge' }, m.role === 'owner' ? 'أدمن أساسي' : 'مشاهد'),
+                m.role === 'viewer' && h('button', { className: 'danger', onclick: async () => {
+                    if (!confirm('تشيل صلاحية الحساب ده؟')) return;
+                    try { await rpc('remove_viewer', { p_id: m.user_id }); show('team'); } catch (e) { toast('فشل الحذف'); }
+                } }, 'إزالة')))));
+    }],
     account: ['حسابي والتنبيهات', accountView],
     settings: ['الإعدادات', view => {
         const s = clone(content.settings || {});
@@ -381,6 +403,8 @@ let tab = 'requests', run = 0;
 async function show(name) {
     tab = name; dirty = false; reqList = null; statsBox = null;
     const mine = ++run;
+    $('title').textContent = views[name][0];
+    document.body.classList.remove('menu');
     [...$('tabs').children].forEach(b => b.classList.toggle('on', b.dataset.tab === name));
     $('view').replaceChildren(h('p', { className: 'muted' }, 'جارٍ التحميل…'));
     const box = h('div', { style: 'display:grid;gap:.8rem' });
@@ -389,17 +413,27 @@ async function show(name) {
     if (mine === run) $('view').replaceChildren(box);
 }
 
+const ICON = { requests: '📥', texts: '📝', services: '🛠️', gallery: '🖼️', beforeAfter: '🔁', faq: '❓', stats: '📊', team: '👥', account: '👤', settings: '⚙️' };
 async function start() {
-    if (!(await api('/rest/v1/rpc/is_admin', { method: 'POST', body: '{}' }))) { setSession(null); throw new Error('not-admin'); }
+    const call = n => api('/rest/v1/rpc/' + n, { method: 'POST', body: '{}' });
+    let role;
+    try { role = await call('my_role'); }
+    catch (e) { if (!e.message.startsWith('404')) throw e; role = (await call('is_admin')) ? 'owner' : null; } // قبل تشغيل roles.sql
+    if (!role) { setSession(null); throw new Error('not-admin'); }
+    owner = role === 'owner';
+    tab = 'requests';
+    $('role').textContent = owner ? 'أدمن أساسي' : 'مشاهد فقط';
     const rows = await api('/rest/v1/site_content?select=key,value');
     content = Object.fromEntries(rows.map(r => [r.key, r.value]));
     $('login').hidden = true; $('app').hidden = false;
-    $('tabs').replaceChildren(...Object.entries(views).map(([k, [label]]) => h('button', { 'data-tab': k, onclick: () => { if (!dirty || confirm('فيه تغييرات مش محفوظة، تسيبها؟')) show(k); } }, label)));
+    $('tabs').replaceChildren(...Object.entries(views).filter(([k]) => owner || k === 'requests' || k === 'account').map(([k, [label]]) => h('button', { 'data-tab': k, onclick: () => { if (!dirty || confirm('فيه تغييرات مش محفوظة، تسيبها؟')) show(k); } }, ICON[k] + ' ' + label)));
     show(tab);
 }
 function logout() { setSession(null); location.reload(); }
 
 $('logout').onclick = logout;
+$('menu').onclick = () => document.body.classList.toggle('menu');
+$('shade').onclick = () => document.body.classList.remove('menu');
 $('login').onsubmit = async e => {
     e.preventDefault();
     $('loginMsg').textContent = '';

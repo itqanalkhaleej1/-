@@ -6,7 +6,7 @@
 3. من **Authentication > Users** دوس **Add user > Create new user**، اكتب الإيميل وباسورد قوي وفعّل **Auto Confirm User**.
 4. في **SQL Editor** شغّل السطر ده بعد ما تحط نفس الإيميل:
 
-       insert into public.admins select id from auth.users where email = 'you@example.com';
+       insert into public.admins (user_id, role) select id, 'owner' from auth.users where email = 'you@example.com';
 
 5. من **Authentication** في إعدادات تسجيل الدخول اقفل **Allow new users to sign up**.
 6. من **Project Settings** خد الـ Project URL ومفتاح `anon` (أو `publishable`) وحطهم في `js/supabase-config.js`.
@@ -15,6 +15,8 @@
 
 ## التجربة بعد الرفع
 ابعت طلب من صفحة "حجز استشارة"، وتأكد إنه ظهر في اللوحة. بعدها غيّر أي نص من تبويب "النصوص" واعمل تحديث للموقع.
+
+بعدها شغّل `upgrade.sql` ثم `roles.sql`.
 
 ## اللي تقدر تتحكم فيه من اللوحة
 الطلبات (الحالة، ملاحظات، بحث، تصدير CSV، مسح)، نصوص كل الصفحات وعناوينها، الخدمات، المعرض وأقسامه،

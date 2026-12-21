@@ -122,6 +122,7 @@ cmsReady(() => {
                     bookingForm.reset();
                     show('تم استلام طلبك ✅ وسنتواصل معك قريباً.', true);
                     if (!code) return;
+                    showTicket(code, [['الاسم', name.trim()], ['الجوال', phone.trim()], ['الخدمة', service]]);
                     const link = document.createElement('a');
                     link.href = (location.pathname.includes('/services/') ? '../' : '') + 'track.html';
                     link.textContent = 'تابع حالة طلبك';

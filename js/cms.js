@@ -143,3 +143,36 @@
         });
     };
 })();
+
+/* نافذة رقم المتابعة: نسخ وتحميل */
+window.showTicket = function (code, rows) {
+    var make = function (tag, text, css) { var n = document.createElement(tag); if (text) n.textContent = text; if (css) n.style.cssText = css; return n; };
+    var d = make('dialog', '', 'margin:auto;width:min(92vw,420px);max-height:90vh;border:0;border-radius:18px;padding:1.4rem;text-align:center;direction:rtl;color:#1c2a3a;background:#fff');
+    var btn = function (text, fn) {
+        var b = make('button', text, 'width:100%;margin-top:.6rem;padding:.8rem;border-radius:12px;border:1px solid #e3b341;background:#e3b341;color:#0b1d33;font:inherit;font-weight:700;cursor:pointer');
+        b.type = 'button'; b.onclick = function () { fn(b); }; d.append(b); return b;
+    };
+    var info = rows.filter(function (r) { return r[1]; });
+    btn('⬇️ تحميل رقم المتابعة', function () {
+        var c = document.createElement('canvas'); c.width = 800; c.height = 380 + info.length * 60;
+        var x = c.getContext('2d'); x.direction = 'rtl'; x.textAlign = 'center';
+        x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+        var put = function (t, y, size) { x.font = 'bold ' + size + 'px Cairo, Tahoma, sans-serif'; x.fillText(t, 400, y, 740); };
+        x.fillStyle = '#0b1d33'; put(siteConfig.companyName, 80, 40); put('رقم المتابعة', 160, 30); put(code, 260, 90);
+        info.forEach(function (r, i) { put(r[0] + ': ' + r[1], 340 + i * 60, 28); });
+        var a = make('a'); a.download = 'etqan-' + code + '.png'; a.href = c.toDataURL('image/png'); a.click();
+    });
+    d.append(make('h3', '✅ تم استلام طلبك', 'margin:1rem 0 .3rem'), make('p', 'رقم المتابعة (احتفظ به)'),
+        make('div', code, 'font-size:2.3rem;font-weight:800;letter-spacing:.2em;direction:ltr;user-select:all;background:#f3efe6;border-radius:12px;padding:.6rem;margin:.5rem 0'));
+    info.forEach(function (r) { d.append(make('p', r[0] + ': ' + r[1], 'overflow-wrap:anywhere')); });
+    btn('📋 نسخ الرقم', function (b) {
+        var fail = function () { b.textContent = 'اضغط مطولاً على الرقم لنسخه'; };
+        if (!navigator.clipboard) return fail();
+        navigator.clipboard.writeText(code).then(function () { b.textContent = 'تم النسخ ✅'; }, fail);
+    });
+    var t = make('a', 'تابع حالة طلبك', 'display:block;margin-top:.8rem;text-decoration:underline');
+    t.href = (location.pathname.indexOf('/services/') > -1 ? '../' : '') + 'track.html'; d.append(t);
+    btn('إغلاق', function () { d.close(); }).style.background = '#fff';
+    d.onclose = function () { d.remove(); };
+    document.body.append(d); d.showModal();
+};
