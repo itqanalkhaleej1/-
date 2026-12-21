@@ -24,8 +24,7 @@ function toast(text) {
 
 /* ---------- الاتصال بـ Supabase ---------- */
 let session = null, owner = false, perms = [];
-const full = () => owner || perms.includes('work');
-const can = k => owner || k === 'account' || perms.includes(k === 'invoices' ? 'work' : k);
+const can = k => owner || k === 'account' || perms.includes(k);
 try { session = JSON.parse(localStorage.getItem('etqan-admin')); } catch (e) { /* ignore */ }
 function setSession(s) {
     session = s;
@@ -164,7 +163,7 @@ function requestCard(r) {
         r.status === 'accepted' ? 'تم قبول طلبك ✅' : r.status === 'rejected' ? 'نعتذر، لا يمكننا تنفيذ الطلب حالياً.' : 'حالة الطلب: ' + STATUS[r.status],
         r.appointment ? 'موعد الزيارة: ' + when(r.appointment) : '', r.reply || '', r.code ? 'رقم المتابعة: ' + r.code : ''].filter(Boolean).join('\n');
     const info = [['رقم المتابعة', r.code], ['المدينة / العنوان', r.city], ['الخدمة', r.service], ['المكان', r.place], ['الأولوية', r.priority], ['التفاصيل', r.details]];
-    if (!full()) return h('article', { className: 'card' },
+    if (!owner) return h('article', { className: 'card' },
         h('div', { className: 'row' }, h('b', { className: 'grow' }, r.name), h('span', { className: 'badge' }, STATUS[r.status]), h('span', { className: 'muted' }, when(r.created_at))),
         [...info, ['الميعاد', r.appointment && when(r.appointment)], ['رد الإدارة', r.reply]].filter(x => x[1]).map(([k, v]) => h('div', { className: 'pre' }, h('span', { className: 'muted' }, k + ': '), v)),
         h('a', { className: 'btn', href: 'tel:' + r.phone.replace(/[^\d+]/g, ''), dir: 'ltr' }, '📞 ' + r.phone),
@@ -221,7 +220,7 @@ function drawStats() {
         tile('النهارده', count(PERIODS.today[1]), '', 'today'),
         tile('زيارات قريبة', count(PERIODS.visits[1]), '', 'visits'),
         tile('جاري التنفيذ', count(r => r.status === 'in_progress'), 'in_progress', ''),
-        ...(full() ? [tile('ريال من طلبات 30 يوم خلصت', total.toLocaleString('en'), 'done', 'month')] : []), weekChart());
+        ...(owner ? [tile('ريال من طلبات 30 يوم خلصت', total.toLocaleString('en'), 'done', 'month')] : []), weekChart());
 }
 function weekChart() {
     const days = [6, 5, 4, 3, 2, 1, 0].map(n => { const d = new Date(Date.now() - n * 864e5); return [d.toLocaleDateString('ar-EG', { weekday: 'short' }), requests.filter(r => day(r.created_at) === day(d)).length]; });
@@ -272,11 +271,6 @@ async function printInvoice(row) {
     const logo = h('img', { src: co.logoUrl || siteConfig.logoUrl, alt: '' });
     const tr = (tag, cells) => h('tr', {}, cells.map(t => h(tag, {}, String(t))));
     const total = sum(d), off = Number(d.discount) || 0;
-    let qr = null;
-    if (row.token && window.qrcode) {
-        const q = window.qrcode(0, 'M'); q.addData(new URL('verify.html?t=' + row.token, location.href).href); q.make();
-        qr = h('img', { src: q.createDataURL(5, 8), alt: 'QR', style: 'width:120px;height:120px' });
-    }
     const line = (k, v, cls) => h('div', { className: cls || '' }, h('span', {}, k), h('b', {}, v));
     $('print').replaceChildren(h('div', { className: 'inv', dir: 'rtl' },
         h('div', { className: 'wm' }, Array.from({ length: 24 }, () => h('span', {}, (co.companyName || siteConfig.companyName) + ' ' + no))),
@@ -287,9 +281,8 @@ async function printInvoice(row) {
         h('table', {}, tr('th', ['البند', 'الكمية', 'سعر الوحدة', 'المبلغ']),
             d.items.map(i => tr('td', [i.name, i.qty, money(Number(i.price) || 0), money((Number(i.qty) || 0) * (Number(i.price) || 0))]))),
         h('div', { className: 'inv-sum' }, line('المجموع', money(total)), off ? line('الخصم', money(off)) : null, line('الإجمالي', money(total - off), 'inv-total')),
-        h('div', { className: 'inv-foot' }, qr, qr && h('p', {}, 'امسح الكود للتحقق من الفاتورة'), h('p', {}, 'شكراً لثقتكم بنا'), h('p', { dir: 'ltr' }, co.phone || siteConfig.phone))));
+        h('div', { className: 'inv-foot' }, h('p', {}, 'شكراً لثقتكم بنا'), h('p', { dir: 'ltr' }, co.phone || siteConfig.phone))));
     try { await logo.decode(); } catch (e) { logo.remove(); }
-    if (qr) await qr.decode().catch(() => {});
     const title = document.title; document.title = no;
     window.print();
     document.title = title;
@@ -399,8 +392,8 @@ const views = {
         range.value = period;
         reqList = h('div', { style: 'display:grid;gap:.8rem' });
         statsBox = h('div', { className: 'tiles' });
-        view.append(statsBox, ...(full() ? [addRequestForm()] : []));
-        view.append(h('div', { className: 'row' }, h('div', { className: 'grow' }, search), h('div', {}, sel), h('div', {}, range), full() && h('button', { onclick: exportCsv }, 'تصدير Excel (CSV)'), full() && h('button', { onclick: () => printList(visible()) }, 'طباعة'),
+        view.append(statsBox, ...(owner ? [addRequestForm()] : []));
+        view.append(h('div', { className: 'row' }, h('div', { className: 'grow' }, search), h('div', {}, sel), h('div', {}, range), owner && h('button', { onclick: exportCsv }, 'تصدير Excel (CSV)'), owner && h('button', { onclick: () => printList(visible()) }, 'طباعة'),
             window.Notification && Notification.permission === 'default' ? h('button', { onclick: e => { Notification.requestPermission(); e.target.remove(); } }, '🔔 فعّل الإشعارات') : null), reqList);
         drawRequests();
     }],
@@ -435,14 +428,13 @@ const views = {
     }],
     team: ['الفريق والصلاحيات', async view => {
         const rpc = (n, b) => api('/rest/v1/rpc/' + n, { method: 'POST', body: JSON.stringify(b || {}) });
-        const NAMES = { work: 'كل شغل الطلبات والفواتير (من غير الموقع)', requests: 'يشوف الطلبات', decide: 'يقبل ويرفض الطلبات', ...Object.fromEntries(['texts', 'services', 'gallery', 'beforeAfter', 'faq', 'stats', 'settings'].map(k => [k, 'يعدّل: ' + views[k][0]])) };
+        const NAMES = { requests: 'يشوف الطلبات', decide: 'يقبل ويرفض الطلبات', ...Object.fromEntries(['texts', 'services', 'gallery', 'beforeAfter', 'faq', 'stats', 'settings'].map(k => [k, 'يعدّل: ' + views[k][0]])) };
         const list = await rpc('list_team');
         const email = h('input', { type: 'email', dir: 'ltr' });
         const pass = h('input', { type: 'text', dir: 'ltr', autocomplete: 'off' });
         const checks = Object.entries(NAMES).map(([k, t]) => [k, h('input', { type: 'checkbox', checked: k === 'requests' }), t]);
         const save = h('button', { className: 'primary', type: 'button', onclick: async () => {
             const chosen = checks.filter(c => c[1].checked).map(c => c[0]);
-            if (chosen.includes('work')) ['requests', 'decide'].forEach(k => { if (!chosen.includes(k)) chosen.push(k); });
             if (chosen.includes('decide') && !chosen.includes('requests')) chosen.push('requests');
             if (!email.value || !chosen.length) return toast('اكتب الإيميل واختار صلاحية');
             save.disabled = true;
@@ -450,7 +442,6 @@ const views = {
                 if (!(await rpc('set_perms', { p_email: email.value, p_perms: chosen }))) {
                     if (pass.value.length < 8) { save.disabled = false; return toast('حساب جديد: اكتب كلمة سر 8 حروف على الأقل'); }
                     await api('/functions/v1/team', { method: 'POST', body: JSON.stringify({ email: email.value.trim(), password: pass.value, perms: chosen }) });
-                    await rpc('set_perms', { p_email: email.value, p_perms: chosen });
                 }
                 await show('team'); toast('تم الحفظ ✅');
             } catch (e) { console.error(e); toast('فشل الحفظ: ' + e.message.slice(0, 120)); save.disabled = false; }
