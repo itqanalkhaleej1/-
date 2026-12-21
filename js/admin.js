@@ -220,7 +220,13 @@ function drawStats() {
         tile('النهارده', count(PERIODS.today[1]), '', 'today'),
         tile('زيارات قريبة', count(PERIODS.visits[1]), '', 'visits'),
         tile('جاري التنفيذ', count(r => r.status === 'in_progress'), 'in_progress', ''),
-        ...(owner ? [tile('ريال من طلبات 30 يوم خلصت', total.toLocaleString('en'), 'done', 'month')] : []));
+        ...(owner ? [tile('ريال من طلبات 30 يوم خلصت', total.toLocaleString('en'), 'done', 'month')] : []), weekChart());
+}
+function weekChart() {
+    const days = [6, 5, 4, 3, 2, 1, 0].map(n => { const d = new Date(Date.now() - n * 864e5); return [d.toLocaleDateString('ar-EG', { weekday: 'short' }), requests.filter(r => day(r.created_at) === day(d)).length]; });
+    const max = Math.max(1, ...days.map(d => d[1]));
+    return h('div', { className: 'card chart' }, h('b', {}, 'طلبات آخر 7 أيام'),
+        h('div', { className: 'bars' }, days.map(([name, n]) => h('div', {}, h('b', {}, String(n)), h('i', { style: `height:${n / max * 80 + 3}px` }), h('small', {}, name)))));
 }
 function drawRequests() {
     drawStats();
@@ -259,22 +265,22 @@ async function invoice(r) {
         h('div', { className: 'row' }, save, h('button', { type: 'button', onclick: () => { dirty = false; show('requests'); } }, 'رجوع للطلبات')));
     dirty = false;
 }
+const invNo = id => 'INV-' + String(id).padStart(5, '0');
 async function printInvoice(row) {
-    const d = row.data, co = content.settings || {}, no = 'INV-' + String(row.id).padStart(5, '0');
-    const logo = h('img', { src: co.logoUrl || siteConfig.logoUrl, alt: '', style: 'width:80px;height:80px;object-fit:contain' });
-    const tr = (tag, cells) => h('tr', {}, cells.map(t => h(tag, { style: 'padding:9px;font-size:14px' }, String(t))));
+    const d = row.data, co = content.settings || {}, no = invNo(row.id);
+    const logo = h('img', { src: co.logoUrl || siteConfig.logoUrl, alt: '' });
+    const tr = (tag, cells) => h('tr', {}, cells.map(t => h(tag, {}, String(t))));
     const total = sum(d), off = Number(d.discount) || 0;
-    $('print').replaceChildren(h('div', { dir: 'rtl', style: 'padding:24px;line-height:1.9;color:#0b1d33' },
-        h('div', { style: 'display:flex;justify-content:space-between;align-items:center;border-bottom:4px solid #e3b341;padding-bottom:12px' },
-            h('div', {}, h('h1', {}, co.companyName || siteConfig.companyName), h('div', { dir: 'ltr', style: 'text-align:right' }, co.phone || siteConfig.phone)), logo),
-        h('h2', { style: 'margin:20px 0 8px' }, 'فاتورة ' + no),
-        h('p', {}, 'التاريخ: ' + new Date(row.created_at).toLocaleDateString('ar-EG')),
-        h('p', {}, 'العميل: ' + d.name), h('p', {}, 'الجوال: ' + d.phone), d.city && h('p', {}, 'العنوان: ' + d.city),
-        h('table', { style: 'margin:20px 0' }, tr('th', ['البند', 'الكمية', 'سعر الوحدة', 'المبلغ']),
+    const line = (k, v, cls) => h('div', { className: cls || '' }, h('span', {}, k), h('b', {}, v));
+    $('print').replaceChildren(h('div', { className: 'inv', dir: 'rtl' },
+        h('div', { className: 'inv-head' }, h('div', {}, h('h1', {}, co.companyName || siteConfig.companyName), h('p', {}, co.tagline || siteConfig.tagline)), logo),
+        h('div', { className: 'inv-meta' },
+            h('div', {}, h('small', {}, 'فاتورة إلى'), h('b', {}, d.name), h('p', { dir: 'ltr' }, d.phone), h('p', {}, d.city || '')),
+            h('div', {}, h('small', {}, 'رقم الفاتورة'), h('b', { dir: 'ltr' }, no), h('p', {}, new Date(row.created_at).toLocaleDateString('ar-EG', { dateStyle: 'long' })))),
+        h('table', {}, tr('th', ['البند', 'الكمية', 'سعر الوحدة', 'المبلغ']),
             d.items.map(i => tr('td', [i.name, i.qty, money(Number(i.price) || 0), money((Number(i.qty) || 0) * (Number(i.price) || 0))]))),
-        off ? h('p', {}, 'المجموع: ' + money(total)) : null, off ? h('p', {}, 'الخصم: ' + money(off)) : null,
-        h('h2', {}, 'الإجمالي: ' + money(total - off)),
-        h('p', { style: 'margin-top:40px;text-align:center' }, 'شكراً لثقتكم بنا')));
+        h('div', { className: 'inv-sum' }, line('المجموع', money(total)), off ? line('الخصم', money(off)) : null, line('الإجمالي', money(total - off), 'inv-total')),
+        h('div', { className: 'inv-foot' }, h('p', {}, 'شكراً لثقتكم بنا'), h('p', { dir: 'ltr' }, co.phone || siteConfig.phone))));
     try { await logo.decode(); } catch (e) { logo.remove(); }
     const title = document.title; document.title = no;
     window.print();
@@ -437,7 +443,7 @@ const views = {
                     await api('/functions/v1/team', { method: 'POST', body: JSON.stringify({ email: email.value.trim(), password: pass.value, perms: chosen }) });
                 }
                 await show('team'); toast('تم الحفظ ✅');
-            } catch (e) { console.error(e); toast('فشل الحفظ، راجع الإيميل وإن دالة team مرفوعة'); save.disabled = false; }
+            } catch (e) { console.error(e); toast('فشل الحفظ: ' + e.message.slice(0, 120)); save.disabled = false; }
         } }, 'حفظ');
         view.append(h('div', { className: 'card' }, h('b', {}, 'إضافة شخص أو تعديل صلاحياته'),
             h('label', {}, 'الإيميل', email), h('label', {}, 'كلمة السر (للحساب الجديد بس)', pass),
@@ -450,6 +456,32 @@ const views = {
                         if (!confirm('تشيل صلاحيات الحساب ده؟')) return;
                         try { await rpc('remove_viewer', { p_id: m.user_id }); show('team'); } catch (e) { toast('فشل الحذف'); }
                     } }, 'إزالة')))));
+    }],
+    invoices: ['الفواتير', async view => {
+        await loadRequests();
+        const rows = await api('/rest/v1/invoices?select=*&order=id.desc&limit=1000');
+        const list = h('div', { style: 'display:grid;gap:.8rem' });
+        const search = h('input', { type: 'search', placeholder: 'ابحث برقم الفاتورة أو اسم العميل أو الجوال', oninput: () => draw() });
+        function draw() {
+            const q = search.value.trim().toLowerCase().replace(/[٠-٩]/g, c => c.charCodeAt(0) - 1632);
+            const num = q.match(/^(?:inv-?)?0*(\d{1,5})$/);
+            const found = rows.filter(x => !q || (num && x.id === Number(num[1])) || (!q.startsWith('inv') && `${x.data.name} ${x.data.phone}`.toLowerCase().includes(q)));
+            list.replaceChildren(...(found.length ? found.map(x => {
+                const r = requests.find(y => y.id === x.request_id);
+                return h('div', { className: 'card' },
+                    h('div', { className: 'row' }, h('b', { className: 'grow', dir: 'ltr', style: 'text-align:right' }, invNo(x.id)), h('span', { className: 'badge' }, money(sum(x.data) - (Number(x.data.discount) || 0)))),
+                    h('div', {}, x.data.name), h('span', { className: 'muted' }, `${x.data.phone} ، ${when(x.created_at)}`),
+                    h('div', { className: 'row' }, h('button', { type: 'button', className: 'primary', onclick: () => printInvoice(x) }, 'تحميل PDF'),
+                        h('button', { type: 'button', onclick: () => {
+                            let to = String(x.data.phone).replace(/\D/g, '');
+                            if (/^05\d{8}$/.test(to)) to = '966' + to.slice(1);
+                            const text = `أهلاً ${x.data.name}، فاتورتك رقم ${invNo(x.id)} من ${content.settings?.companyName || siteConfig.companyName} بإجمالي ${money(sum(x.data) - (Number(x.data.discount) || 0))}.`;
+                            window.open('https://wa.me/' + to + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
+                        } }, 'إرسال واتساب'),
+                        r && h('button', { type: 'button', onclick: () => invoice(r) }, 'تعديل')));
+            }) : [h('p', { className: 'card muted' }, rows.length ? 'مفيش فاتورة بالبحث ده.' : 'لسه مفيش فواتير. اعمل أول فاتورة من كارت الطلب.')]));
+        }
+        view.append(search, list); draw();
     }],
     log: ['سجل العمليات', async view => {
         const rows = await api('/rest/v1/audit_log?select=*&order=id.desc&limit=200');
@@ -488,7 +520,7 @@ async function show(name) {
     if (mine === run) $('view').replaceChildren(box);
 }
 
-const ICON = { requests: '📥', texts: '📝', services: '🛠️', gallery: '🖼️', beforeAfter: '🔁', faq: '❓', stats: '📊', team: '👥', log: '🕘', account: '👤', settings: '⚙️' };
+const ICON = { requests: '📥', invoices: '🧾', texts: '📝', services: '🛠️', gallery: '🖼️', beforeAfter: '🔁', faq: '❓', stats: '📊', team: '👥', log: '🕘', account: '👤', settings: '⚙️' };
 async function start() {
     const call = n => api('/rest/v1/rpc/' + n, { method: 'POST', body: '{}' });
     let role;

@@ -15,7 +15,7 @@ Deno.serve(async (req) => {
   const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
   const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
   if (error) return reply({ error: error.message }, 400);
-  const { error: e2 } = await admin.from('admins').insert({ user_id: data.user.id, role: 'staff', perms: perms.filter((p: string) => ALLOWED.includes(p)) });
+  const { error: e2 } = await caller.rpc('set_perms', { p_email: email, p_perms: perms.filter((p: string) => ALLOWED.includes(p)) });
   if (e2) { await admin.auth.admin.deleteUser(data.user.id); return reply({ error: e2.message }, 400); }
   return reply({ ok: true });
 });

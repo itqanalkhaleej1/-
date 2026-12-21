@@ -23,6 +23,18 @@ cmsReady(() => {
             const r = rows[0];
             if (!r) return line('لم نجد طلباً بهذه البيانات. تأكد من رقم المتابعة والجوال.');
             line(STATUS[r.status] || r.status, true);
+            const step = { new: 0, accepted: 1, contacted: 1, in_progress: 2, done: 3 }[r.status];
+            if (step !== undefined) {
+                const bar = document.createElement('div');
+                bar.style.cssText = 'display:flex;gap:6px;margin:1rem 0';
+                ['استلمنا الطلب', 'تم القبول', 'جاري التنفيذ', 'تم التنفيذ'].forEach((t, i) => {
+                    const s = document.createElement('div');
+                    s.textContent = t;
+                    s.style.cssText = 'flex:1;font-size:.8rem;padding-top:8px;border-top:6px solid ' + (i <= step ? '#e3b341' : '#e2ddd0') + (i <= step ? ';font-weight:700' : ';color:#5d6b7c');
+                    bar.append(s);
+                });
+                out.append(bar);
+            }
             if (r.service) line('الخدمة: ' + r.service);
             if (r.appointment && !['rejected', 'cancelled'].includes(r.status)) line('موعد الزيارة: ' + when(r.appointment));
             if (r.reply) line(r.reply);
