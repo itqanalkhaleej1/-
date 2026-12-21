@@ -88,8 +88,14 @@ button:focus-visible,.btn:focus-visible{outline:3px solid #e3b341;outline-offset
 .bars div{flex:1;display:grid;justify-items:center;gap:.2rem}
 .bars i{width:100%;max-width:38px;border-radius:8px 8px 3px 3px;background:linear-gradient(#f5d27a,#e3b341)}
 .bars b{font-size:.8rem}.bars small{font-size:.7rem;color:var(--muted)}
+nav summary{padding:.7rem .8rem;border-radius:12px}nav summary:hover{background:#ffffff14}
+nav details button{padding-inline-start:1.8rem}nav details[open]{gap:.25rem}
 /* الفاتورة */
-@media print{@page{margin:12mm}body{background:#fff}
+@media print{@page{margin:0}body{background:#fff}
+#print{padding:12mm;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+#print .inv{position:relative;min-height:245mm}
+.wm{position:absolute;inset:0;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;align-content:space-around;justify-items:center;pointer-events:none;z-index:1}
+.wm span{transform:rotate(-30deg);opacity:.07;font-size:18px;font-weight:800;white-space:nowrap}
 #print .inv{-webkit-print-color-adjust:exact;print-color-adjust:exact;color:#0b1d33;line-height:1.8}
 .inv-head{display:flex;justify-content:space-between;align-items:center;background:#0b1d33;color:#fff;padding:20px 24px;border-radius:14px;border-bottom:6px solid #e3b341}
 .inv-head img{width:84px;height:84px;object-fit:contain;background:#fff;border-radius:12px}
@@ -126,6 +132,6 @@ button:focus-visible,.btn:focus-visible{outline:3px solid #e3b341;outline-offset
 <div id="toast" role="status" hidden></div>
 <script src="js/supabase-config.js"></script>
 <script src="js/config.js"></script>
-<script src="js/admin.js"></script>
+<script src="js/admin.js?v=5"></script>
 </body>
 </html>

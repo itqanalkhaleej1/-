@@ -273,6 +273,7 @@ async function printInvoice(row) {
     const total = sum(d), off = Number(d.discount) || 0;
     const line = (k, v, cls) => h('div', { className: cls || '' }, h('span', {}, k), h('b', {}, v));
     $('print').replaceChildren(h('div', { className: 'inv', dir: 'rtl' },
+        h('div', { className: 'wm' }, Array.from({ length: 24 }, () => h('span', {}, (co.companyName || siteConfig.companyName) + ' ' + no))),
         h('div', { className: 'inv-head' }, h('div', {}, h('h1', {}, co.companyName || siteConfig.companyName), h('p', {}, co.tagline || siteConfig.tagline)), logo),
         h('div', { className: 'inv-meta' },
             h('div', {}, h('small', {}, 'فاتورة إلى'), h('b', {}, d.name), h('p', { dir: 'ltr' }, d.phone), h('p', {}, d.city || '')),
@@ -478,7 +479,12 @@ const views = {
                             const text = `أهلاً ${x.data.name}، فاتورتك رقم ${invNo(x.id)} من ${content.settings?.companyName || siteConfig.companyName} بإجمالي ${money(sum(x.data) - (Number(x.data.discount) || 0))}.`;
                             window.open('https://wa.me/' + to + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
                         } }, 'إرسال واتساب'),
-                        r && h('button', { type: 'button', onclick: () => invoice(r) }, 'تعديل')));
+                        r && h('button', { type: 'button', onclick: () => invoice(r) }, 'تعديل'),
+                        h('button', { type: 'button', className: 'danger', onclick: async () => {
+                            if (!confirm('تمسح الفاتورة ' + invNo(x.id) + ' نهائياً؟')) return;
+                            try { await api('/rest/v1/invoices?id=eq.' + x.id, { method: 'DELETE' }); rows.splice(rows.indexOf(x), 1); draw(); toast('اتمسحت ✅'); }
+                            catch (e) { console.error(e); toast('فشل المسح، شغّل update5.sql'); }
+                        } }, 'مسح')));
             }) : [h('p', { className: 'card muted' }, rows.length ? 'مفيش فاتورة بالبحث ده.' : 'لسه مفيش فواتير. اعمل أول فاتورة من كارت الطلب.')]));
         }
         view.append(search, list); draw();
@@ -503,6 +509,20 @@ const views = {
                 return h('label', { className: 'check' }, c, t);
             })),
             saveBar(() => save('settings', s)));
+        if (!owner) return;
+        const picks = [['p_requests', 'الطلبات'], ['p_invoices', 'الفواتير (الترقيم يبدأ من 1)'], ['p_log', 'سجل العمليات']].map(([k, t]) => [k, h('input', { type: 'checkbox' }), t]);
+        const word = h('input', { placeholder: 'اكتب: مسح' });
+        view.append(h('div', { className: 'card' }, h('b', { className: 'danger' }, 'تصفير البيانات'),
+            h('p', { className: 'muted' }, 'بيمسح البيانات المختارة نهائياً. محتوى الموقع والصور والفريق مش بيتمسحوا.'),
+            picks.map(([, c, t]) => h('label', { className: 'check' }, c, t)), word,
+            h('button', { type: 'button', className: 'danger', onclick: async () => {
+                if (word.value.trim() !== 'مسح' || !picks.some(p => p[1].checked)) return toast('اختار البيانات واكتب كلمة: مسح');
+                if (!confirm('متأكد؟ مش هينفع ترجعها.')) return;
+                try {
+                    await api('/rest/v1/rpc/reset_data', { method: 'POST', body: JSON.stringify(Object.fromEntries(picks.map(([k, c]) => [k, c.checked]))) });
+                    lastId = null; requests = []; word.value = ''; picks.forEach(p => { p[1].checked = false; }); toast('تم المسح ✅');
+                } catch (e) { console.error(e); toast('فشل المسح، شغّل update5.sql'); }
+            } }, 'مسح البيانات المختارة')));
     }]
 };
 
@@ -512,7 +532,8 @@ async function show(name) {
     const mine = ++run;
     $('title').textContent = views[name][0];
     document.body.classList.remove('menu');
-    [...$('tabs').children].forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+    $('tabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+    if (SITE.includes(name)) $('tabs').querySelector('details').open = true;
     $('view').replaceChildren(h('p', { className: 'muted' }, 'جارٍ التحميل…'));
     const box = h('div', { style: 'display:grid;gap:.8rem' });
     try { await views[name][1](box); }
@@ -521,6 +542,7 @@ async function show(name) {
 }
 
 const ICON = { requests: '📥', invoices: '🧾', texts: '📝', services: '🛠️', gallery: '🖼️', beforeAfter: '🔁', faq: '❓', stats: '📊', team: '👥', log: '🕘', account: '👤', settings: '⚙️' };
+const SITE = ['texts', 'services', 'gallery', 'beforeAfter', 'faq', 'stats'];
 async function start() {
     const call = n => api('/rest/v1/rpc/' + n, { method: 'POST', body: '{}' });
     let role;
@@ -535,6 +557,11 @@ async function start() {
     content = Object.fromEntries(rows.map(r => [r.key, r.value]));
     $('login').hidden = true; $('app').hidden = false;
     $('tabs').replaceChildren(...Object.entries(views).filter(([k]) => can(k)).map(([k, [label]]) => h('button', { 'data-tab': k, onclick: () => { if (!dirty || confirm('فيه تغييرات مش محفوظة، تسيبها؟')) show(k); } }, ICON[k] + ' ' + label)));
+    const inside = [...$('tabs').children].filter(b => SITE.includes(b.dataset.tab));
+    if (inside.length) {
+        const group = h('details', {}, h('summary', {}, '🌐 قسم الموقع'));
+        inside[0].before(group); group.append(...inside);
+    }
     show(tab);
 }
 function logout() { setSession(null); location.reload(); }
