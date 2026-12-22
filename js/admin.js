@@ -30,7 +30,35 @@ try { session = JSON.parse(localStorage.getItem('etqan-admin')); } catch (e) { /
 function setSession(s) {
     session = s;
     try { s ? localStorage.setItem('etqan-admin', JSON.stringify(s)) : localStorage.removeItem('etqan-admin'); } catch (e) { /* ignore */ }
+    if (s && bio.get()) bio.set({ ...bio.get(), rt: s.refresh_token }); // التوكن بيتجدد كل مرة
 }
+
+/* ---------- الدخول بالوجه / البصمة (قفل على الجهاز) ---------- */
+const bio = {
+    get() { try { return JSON.parse(localStorage.getItem('etqan-bio')); } catch (e) { return null; } },
+    set(v) { try { v ? localStorage.setItem('etqan-bio', JSON.stringify(v)) : localStorage.removeItem('etqan-bio'); } catch (e) { /* ignore */ } },
+    supported: () => !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext),
+    b64: b => btoa(String.fromCharCode(...new Uint8Array(b))),
+    unb64: t => Uint8Array.from(atob(t), c => c.charCodeAt(0)),
+    async enable() {
+        const cred = await navigator.credentials.create({ publicKey: {
+            challenge: crypto.getRandomValues(new Uint8Array(32)),
+            rp: { name: 'Etqan Admin' },
+            user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'admin', displayName: 'مدير الموقع' },
+            pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+            authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+            timeout: 60000
+        } });
+        bio.set({ id: bio.b64(cred.rawId), rt: session.refresh_token });
+    },
+    async verify() {
+        await navigator.credentials.get({ publicKey: {
+            challenge: crypto.getRandomValues(new Uint8Array(32)),
+            allowCredentials: [{ type: 'public-key', id: bio.unb64(bio.get().id) }],
+            userVerification: 'required', timeout: 60000
+        } });
+    }
+};
 async function auth(grant, body) {
     const r = await fetch(`${base}/auth/v1/token?grant_type=${grant}`, { method: 'POST', headers: { apikey: S.anonKey, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     if (!r.ok) throw new Error('auth');
@@ -359,6 +387,17 @@ function addRequestForm() {
     return h('details', { className: 'card' }, h('summary', {}, '+ طلب جديد (عميل اتصل بالتليفون)'), inputs, add);
 }
 async function accountView(view) {
+    if (bio.supported()) {
+        const on = !!bio.get();
+        const btn = h('button', { className: on ? '' : 'primary', type: 'button', onclick: async () => {
+            try {
+                if (on) { bio.set(null); toast('اتلغى الدخول بالوجه'); } else { await bio.enable(); toast('اتفعّل ✅ المرة الجاية ادخل بالوجه'); }
+                show('account');
+            } catch (e) { console.error(e); toast('ماتفعّلش. اتأكد إن الموبايل عليه قفل بالوجه أو البصمة.'); }
+        } }, on ? 'إلغاء الدخول بالوجه' : 'تفعيل الدخول بالوجه / البصمة');
+        view.append(h('div', { className: 'card' }, h('b', {}, 'الدخول بالوجه / البصمة'),
+            h('p', { className: 'muted' }, on ? 'مفعّل على الجهاز ده. لو دخلت من جهاز تاني فعّله هناك كمان.' : 'بتدخل بالإيميل وكلمة السر المرة دي، وبعدها بتدخل بالوجه أو البصمة على الجهاز ده.'), btn));
+    }
     const pass = h('input', { type: 'password', autocomplete: 'new-password' });
     view.append(h('div', { className: 'card' }, h('label', {}, 'كلمة سر جديدة (8 حروف على الأقل)', pass),
         h('button', { className: 'primary', type: 'button', onclick: async () => {
@@ -645,7 +684,7 @@ async function start() {
     }
     show(tab);
 }
-function logout() { setSession(null); location.reload(); }
+function logout() { setSession(null); location.reload(); } // الدخول بالوجه بيفضل متفعّل
 
 $('logout').onclick = logout;
 $('menu').onclick = () => document.body.classList.toggle('menu');
@@ -657,6 +696,23 @@ $('login').onsubmit = async e => {
     catch (err) { $('loginMsg').textContent = err.message === 'not-admin' ? 'الحساب ده مش متضاف كمدير.' : 'تعذر الدخول. راجع الإيميل وكلمة السر.'; }
 };
 if (!base || !S.anonKey) $('loginMsg').textContent = 'لسه ماحطيتش بيانات Supabase في js/supabase-config.js';
+else if (bio.get() && bio.supported()) {
+    // القفل مفعّل: مانفتحش اللوحة غير بعد الوجه/البصمة
+    setSession(null);
+    const b = $('bioLogin'); b.hidden = false;
+    b.onclick = async () => {
+        $('loginMsg').textContent = '';
+        try {
+            await bio.verify();
+            await auth('refresh_token', { refresh_token: bio.get().rt });
+            await start();
+        } catch (err) {
+            console.error(err);
+            $('loginMsg').textContent = err.message === 'auth' ? 'انتهت الجلسة، ادخل بالإيميل وكلمة السر وفعّل الوجه تاني.' : 'ماتمش التحقق، جرّب تاني أو ادخل بالإيميل.';
+            if (err.message === 'auth') bio.set(null);
+        }
+    };
+}
 else if (session) start().catch(() => { setSession(null); });
 
 setInterval(async () => {
