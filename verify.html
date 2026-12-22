@@ -44,6 +44,7 @@ table~h2{background:#e3b34126;border-radius:14px;padding:.7rem;color:#0b1d33}
             if (!x) return fail('الفاتورة غير موجودة أو تم إلغاؤها');
             out.textContent = '';
             add('h2', 'تم التحقق من الفاتورة', 'ok');
+            add('p', 'رمز الختم: ' + String(new URLSearchParams(location.search).get('t') || '').replace(/-/g, '').slice(0, 8).toUpperCase());
             add('p', 'إتقان الخليج');
             add('h3', 'INV-' + String(x.id).padStart(5, '0'));
             add('p', 'التاريخ: ' + new Date(x.created_at).toLocaleDateString('ar-EG'));
