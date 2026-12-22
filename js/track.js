@@ -22,23 +22,40 @@ cmsReady(() => {
             out.textContent = '';
             const r = rows[0];
             if (!r) return line('لم نجد طلباً بهذه البيانات. تأكد من رقم المتابعة والجوال.');
-            line(STATUS[r.status] || r.status, true);
+            const el = (cls, parent) => { const n = document.createElement('div'); n.className = cls; parent.append(n); return n; };
+            const card = el('tk-card', out);
+            const top = el('tk-top' + (['rejected', 'cancelled'].includes(r.status) ? ' no' : ''), card);
+            top.append(document.createElement('h3'));
+            top.firstChild.textContent = STATUS[r.status] || r.status;
             const step = { new: 0, accepted: 1, contacted: 1, in_progress: 2, done: 3 }[r.status];
-            if (step !== undefined) {
-                const bar = document.createElement('div');
-                bar.style.cssText = 'display:flex;gap:6px;margin:1rem 0';
-                ['استلمنا الطلب', 'تم القبول', 'جاري التنفيذ', 'تم التنفيذ'].forEach((t, i) => {
-                    const s = document.createElement('div');
-                    s.textContent = t;
-                    s.style.cssText = 'flex:1;font-size:.8rem;padding-top:8px;border-top:6px solid ' + (i <= step ? '#e3b341' : '#e2ddd0') + (i <= step ? ';font-weight:700' : ';color:#5d6b7c');
-                    bar.append(s);
-                });
-                out.append(bar);
+            if (step !== undefined) [['استلمنا الطلب', 'clipboard-list'], ['تم القبول', 'thumbs-up'], ['جاري التنفيذ', 'tools'], ['تم التنفيذ', 'check']].forEach(([t, icon], i) => {
+                const s = el('tk-step' + (i <= step ? ' done' : '') + (i === step && step < 3 ? ' now' : ''), card);
+                const ic = document.createElement('i'); ic.className = 'fas fa-' + icon;
+                const label = document.createElement('span'); label.textContent = t;
+                s.append(ic, label);
+            });
+            const info = (title, value) => {
+                const box = el('tk-info', card), k = document.createElement('small'), v = document.createElement('strong');
+                k.textContent = title; v.textContent = value; box.append(k, v);
+            };
+            if (r.service) info('الخدمة', r.service);
+            if (r.appointment && !['rejected', 'cancelled'].includes(r.status)) info('موعد الزيارة', when(r.appointment));
+            if (r.reply) info('رسالة من الفريق', r.reply);
+            info('تاريخ الطلب', when(r.created_at));
+            if (r.status === 'done') {
+                const box = el('tk-info', card), title = document.createElement('strong'), stars = document.createElement('select'), note = document.createElement('textarea'), send = document.createElement('button');
+                title.textContent = 'قيّم خدمتنا';
+                [5, 4, 3, 2, 1].forEach(n => stars.add(new Option('★'.repeat(n), n)));
+                note.maxLength = 500; note.placeholder = 'رأيك (اختياري)';
+                send.type = 'button'; send.className = 'btn'; send.textContent = 'إرسال التقييم';
+                send.onclick = () => {
+                    send.disabled = true;
+                    cmsRpc('submit_review', { p_code: code.value, p_phone: phone.value, p_stars: Number(stars.value), p_comment: note.value })
+                        .then(ok => { send.textContent = ok ? 'شكراً لتقييمك ✓' : 'تعذر إرسال التقييم'; })
+                        .catch(() => { send.disabled = false; send.textContent = 'حاول مرة تانية'; });
+                };
+                box.append(title, stars, note, send);
             }
-            if (r.service) line('الخدمة: ' + r.service);
-            if (r.appointment && !['rejected', 'cancelled'].includes(r.status)) line('موعد الزيارة: ' + when(r.appointment));
-            if (r.reply) line(r.reply);
-            line('تاريخ الطلب: ' + when(r.created_at));
             if (r.status === 'done') cmsRpc('track_invoice', { p_code: code.value, p_phone: phone.value }).then(token => {
                 if (!token) return;
                 const a = document.createElement('a');
@@ -52,6 +69,11 @@ cmsReady(() => {
         }).catch(() => { out.textContent = 'تعذر الاتصال، حاول بعد قليل.'; });
     }
     form.addEventListener('submit', e => { e.preventDefault(); search(); });
+    // بيانات جاية من مربع التتبع في الرئيسية
+    try {
+        const q = JSON.parse(sessionStorage.getItem('etqan-q'));
+        if (q) { sessionStorage.removeItem('etqan-q'); code.value = q.code; phone.value = q.phone; search(); return; }
+    } catch (e) { /* ignore */ }
     // آخر طلب اتبعت من نفس الجهاز بيظهر على طول
     try {
         const last = JSON.parse(localStorage.getItem('etqan-mine') || '[]')[0];

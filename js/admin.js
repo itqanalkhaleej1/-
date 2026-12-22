@@ -150,8 +150,6 @@ function requestCard(r) {
         try { await api('/rest/v1/requests?id=eq.' + r.id, { method: 'PATCH', body: JSON.stringify(body) }); Object.assign(r, body); toast('تم الحفظ ✅'); }
         catch (e) { toast('فشل الحفظ'); }
     };
-    let digits = r.phone.replace(/\D/g, '');
-    if (/^05\d{8}$/.test(digits)) digits = '966' + digits.slice(1);
     const status = h('select', { onchange: async () => { await patch({ status: status.value }); drawRequests(); } }, Object.entries(STATUS).map(([v, t]) => h('option', { value: v }, t)));
     status.value = r.status;
     const notes = h('input', { value: r.notes || '', placeholder: 'ملاحظاتك على الطلب', onchange: () => patch({ notes: notes.value }) });
@@ -180,7 +178,7 @@ function requestCard(r) {
         info.filter(x => x[1]).map(([k, v]) => h('div', { className: 'pre' }, h('span', { className: 'muted' }, k + ': '), v)),
         h('div', { className: 'row' },
             h('a', { className: 'btn primary', href: 'tel:' + r.phone.replace(/[^\d+]/g, ''), dir: 'ltr' }, '📞 ' + r.phone),
-            h('button', { type: 'button', onclick: () => window.open('https://wa.me/' + digits + '?text=' + encodeURIComponent(message()), '_blank', 'noopener') }, 'أبلغه بالواتساب'),
+            h('button', { type: 'button', onclick: () => openWa(r.phone, message()) }, 'أبلغه بالواتساب'),
             r.location_url && r.location_url.startsWith('https://www.google.com/maps') ? h('a', { className: 'btn', href: r.location_url, target: '_blank', rel: 'noopener' }, '📍 الموقع') : null),
         r.status === 'new' ? h('div', { className: 'row' }, h('button', { className: 'primary grow', onclick: () => decide('accepted') }, '✓ قبول الطلب'), h('button', { className: 'danger grow', onclick: () => { if (confirm('ترفض الطلب؟')) decide('rejected'); } }, '✕ رفض')) : null,
         h('label', {}, 'رد للعميل', reply),
@@ -195,6 +193,19 @@ function requestCard(r) {
             } }, 'مسح')));
 }
 const SOURCE = { form: 'نموذج', assistant: 'المساعد الذكي', manual: 'يدوي' };
+// رقم العميل بالصيغة الدولية عشان الشات يفتح على طول
+const waNumber = p => {
+    let n = String(p ?? '').replace(/[٠-٩۰-۹]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c) >= 0 ? '٠١٢٣٤٥٦٧٨٩'.indexOf(c) : '۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/\D/g, '').replace(/^00/, '');
+    n = n.replace(/^(966|971|965|974|973|968)0/, '$1').replace(/^200/, '20');
+    if (/^0?5\d{8}$/.test(n)) return '966' + n.slice(-9);
+    if (/^01[0125]\d{8}$/.test(n)) return '20' + n.slice(1);
+    return n;
+};
+const openWa = (phone, text) => {
+    const n = waNumber(phone);
+    if (n.length < 11) return toast('رقم العميل ناقص أو غلط، راجعه');
+    window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
+};
 const phoneKey = p => p.replace(/\D/g, '').slice(-9);
 const day = d => new Date(d).toDateString();
 const toLocal = d => { if (!d) return ''; const x = new Date(d); return new Date(x - x.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
@@ -291,9 +302,28 @@ async function printInvoice(row) {
         h('div', { className: 'inv-foot' }, qr, qr && h('p', {}, 'امسح الكود للتحقق من الفاتورة'), h('p', {}, 'شكراً لثقتكم بنا'), h('p', { dir: 'ltr' }, co.phone || siteConfig.phone))));
     try { await logo.decode(); } catch (e) { logo.remove(); }
     if (qr) await qr.decode().catch(() => {});
-    const title = document.title; document.title = no;
-    window.print();
-    document.title = title;
+    const box = $('print');
+    toast('جارٍ تجهيز الفاتورة…');
+    box.className = 'shot';
+    let pdf;
+    try {
+        await document.fonts.ready;
+        const canvas = await window.html2canvas(box, { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 794 });
+        pdf = new window.jspdf.jsPDF('p', 'mm', 'a4');
+        const k = Math.min(210 / canvas.width, 297 / canvas.height);
+        pdf.addImage(canvas.toDataURL('image/jpeg', .92), 'JPEG', (210 - canvas.width * k) / 2, 0, canvas.width * k, canvas.height * k);
+    } catch (e) { return toast('تعذر عمل ملف PDF، تأكد من النت وحاول تاني'); }
+    finally { box.className = ''; }
+    const file = new File([pdf.output('blob')], no + '.pdf', { type: 'application/pdf' });
+    const text = `أهلاً ${d.name}، دي فاتورتك رقم ${no} من ${co.companyName || siteConfig.companyName} بإجمالي ${money(total - off)}.` + (row.token ? '\nللتحقق: ' + new URL('verify.html?t=' + row.token, location.href).href : '');
+    const sheet = h('div', { className: 'sheet' });
+    const can = navigator.canShare && navigator.canShare({ files: [file] });
+    sheet.append(h('div', { className: 'card' }, h('b', {}, 'الفاتورة ' + no + ' جاهزة'),
+        h('button', { type: 'button', className: 'primary', onclick: () => pdf.save(file.name) }, 'تحميل PDF'),
+        can ? h('button', { type: 'button', onclick: () => navigator.share({ files: [file], text }).catch(() => {}) }, 'إرسال ملف PDF (اختار واتساب ثم العميل)') : null,
+        h('button', { type: 'button', onclick: () => { if (!can) pdf.save(file.name); openWa(d.phone, text); } }, can ? 'فتح شات العميل برسالة' : 'تحميل وفتح شات العميل (ارفق الملف)'),
+        h('button', { type: 'button', onclick: () => sheet.remove() }, 'إغلاق')));
+    document.body.append(sheet);
 }
 function addRequestForm() {
     const row = {};
@@ -483,12 +513,7 @@ const views = {
                     h('div', { className: 'row' }, h('b', { className: 'grow', dir: 'ltr', style: 'text-align:right' }, invNo(x.id)), h('span', { className: 'badge' }, money(sum(x.data) - (Number(x.data.discount) || 0)))),
                     h('div', {}, x.data.name), h('span', { className: 'muted' }, `${x.data.phone} ، ${when(x.created_at)}`),
                     h('div', { className: 'row' }, h('button', { type: 'button', className: 'primary', onclick: () => printInvoice(x) }, 'تحميل PDF'),
-                        h('button', { type: 'button', onclick: () => {
-                            let to = String(x.data.phone).replace(/\D/g, '');
-                            if (/^05\d{8}$/.test(to)) to = '966' + to.slice(1);
-                            const text = `أهلاً ${x.data.name}، فاتورتك رقم ${invNo(x.id)} من ${content.settings?.companyName || siteConfig.companyName} بإجمالي ${money(sum(x.data) - (Number(x.data.discount) || 0))}.` + (x.token ? '\nلعرض وتحميل الفاتورة: ' + new URL('verify.html?t=' + x.token, location.href).href : '');
-                            window.open('https://wa.me/' + to + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
-                        } }, 'إرسال واتساب'),
+                        h('button', { type: 'button', onclick: () => printInvoice(x) }, 'إرسال واتساب PDF'),
                         r && h('button', { type: 'button', onclick: () => invoice(r) }, 'تعديل'),
                         h('button', { type: 'button', className: 'danger', onclick: async () => {
                             if (!confirm('تمسح الفاتورة ' + invNo(x.id) + ' نهائياً؟')) return;
@@ -498,6 +523,25 @@ const views = {
             }) : [h('p', { className: 'card muted' }, rows.length ? 'مفيش فاتورة بالبحث ده.' : 'لسه مفيش فواتير. اعمل أول فاتورة من كارت الطلب.')]));
         }
         view.append(search, list); draw();
+    }],
+    reviews: ['تقييمات العملاء', async view => {
+        let rows;
+        try { rows = await (await api('/rest/v1/reviews?select=*&order=created_at.desc&limit=200')); }
+        catch (e) { return view.append(h('p', { className: 'card danger' }, 'شغّل ملف update13-reviews.sql الأول.')); }
+        if (rows.json) rows = await rows.json();
+        if (!rows.length) return view.append(h('p', { className: 'card muted' }, 'لسه مفيش تقييمات.'));
+        const found = await api('/rest/v1/requests?select=*&code=in.(' + rows.map(x => '"' + encodeURIComponent(x.code) + '"').join(',') + ')');
+        const list = found.json ? await found.json() : found;
+        view.append(...rows.map(x => {
+            const q = list.find(i => String(i.code).toUpperCase() === x.code);
+            const info = q && h('div', { className: 'pre', hidden: true }, [['الخدمة', q.service], ['المدينة', q.city], ['التفاصيل', q.details], ['الحالة', STATUS[q.status]], ['السعر', q.price], ['تاريخ الطلب', when(q.created_at)]].filter(i => i[1] != null && i[1] !== '').map(i => i.join(': ')).join('\n'));
+            return h('div', { className: 'card' }, h('b', { className: 'stars' }, '★'.repeat(x.stars) + '☆'.repeat(5 - x.stars)),
+                q ? h('b', {}, q.name) : null, q ? h('span', { dir: 'ltr', className: 'muted' }, q.phone) : null,
+                x.comment ? h('p', { className: 'pre' }, x.comment) : null, h('span', { className: 'muted' }, x.code + ' ، ' + when(x.created_at)),
+                q ? h('div', { className: 'row' }, h('button', { type: 'button', onclick: () => { info.hidden = !info.hidden; } }, 'عرض الطلب'),
+                    h('button', { type: 'button', onclick: () => openWa(q.phone, `أهلاً ${q.name}، شكراً لتقييمك.`) }, 'واتساب')) : null,
+                info);
+        }));
     }],
     log: ['سجل العمليات', async view => {
         const rows = await api('/rest/v1/audit_log?select=*&order=id.desc&limit=200');
@@ -520,7 +564,7 @@ const views = {
             })),
             saveBar(() => save('settings', s)));
         if (!owner) return;
-        const picks = [['p_requests', 'الطلبات'], ['p_invoices', 'الفواتير (الترقيم يبدأ من 1)'], ['p_log', 'سجل العمليات']].map(([k, t]) => [k, h('input', { type: 'checkbox' }), t]);
+        const picks = [['p_requests', 'الطلبات'], ['p_invoices', 'الفواتير (الترقيم يبدأ من 1)'], ['p_log', 'سجل العمليات'], ['reviews', 'تقييمات العملاء']].map(([k, t]) => [k, h('input', { type: 'checkbox' }), t]);
         const word = h('input', { placeholder: 'اكتب: مسح' });
         view.append(h('div', { className: 'card' }, h('b', { className: 'danger' }, 'تصفير البيانات'),
             h('p', { className: 'muted' }, 'بيمسح البيانات المختارة نهائياً. محتوى الموقع والصور والفريق مش بيتمسحوا.'),
@@ -529,9 +573,16 @@ const views = {
                 if (word.value.trim() !== 'مسح' || !picks.some(p => p[1].checked)) return toast('اختار البيانات واكتب كلمة: مسح');
                 if (!confirm('متأكد؟ مش هينفع ترجعها.')) return;
                 try {
-                    await api('/rest/v1/rpc/reset_data', { method: 'POST', body: JSON.stringify(Object.fromEntries(picks.map(([k, c]) => [k, c.checked]))) });
+                    const args = picks.filter(([k]) => k !== 'reviews');
+                    if (picks.some(([k, c]) => k === 'reviews' && c.checked)) {
+                        const res = await api('/rest/v1/reviews?code=not.is.null', { method: 'DELETE', headers: { Prefer: 'return=representation' } });
+                        const gone = res && res.json ? await res.json() : res;
+                        const left = await api('/rest/v1/reviews?select=code&limit=1');
+                        if ((left && left.json ? await left.json() : left).length) throw new Error('reviews not deleted ' + JSON.stringify(gone));
+                    }
+                    if (args.some(([, c]) => c.checked)) await api('/rest/v1/rpc/reset_data', { method: 'POST', body: JSON.stringify(Object.fromEntries(args.map(([k, c]) => [k, c.checked]))) });
                     lastId = null; requests = []; word.value = ''; picks.forEach(p => { p[1].checked = false; }); toast('تم المسح ✅');
-                } catch (e) { console.error(e); toast('فشل المسح، شغّل update5.sql'); }
+                } catch (e) { console.error(e); toast('فشل المسح، شغّل update5.sql و update16-reviews-delete.sql'); }
             } }, 'مسح البيانات المختارة')));
     }]
 };
@@ -551,7 +602,7 @@ async function show(name) {
     if (mine === run) $('view').replaceChildren(box);
 }
 
-const ICON = { requests: '📥', invoices: '🧾', texts: '📝', services: '🛠️', gallery: '🖼️', beforeAfter: '🔁', faq: '❓', stats: '📊', team: '👥', log: '🕘', account: '👤', settings: '⚙️' };
+const ICON = { reviews: '⭐', requests: '📥', invoices: '🧾', texts: '📝', services: '🛠️', gallery: '🖼️', beforeAfter: '🔁', faq: '❓', stats: '📊', team: '👥', log: '🕘', account: '👤', settings: '⚙️' };
 const SITE = ['texts', 'services', 'gallery', 'beforeAfter', 'faq', 'stats'];
 async function start() {
     const call = n => api('/rest/v1/rpc/' + n, { method: 'POST', body: '{}' });
