@@ -1,53 +1,41 @@
-<div dir="rtl">
+<div dir="rtl" align="center">
 
-<h1 align="center">🏠 إتقان الخليج</h1>
-<p align="center"><b>خدمات منزلية ومقاولات في جميع مدن المملكة</b></p>
+<img src="banner.svg" width="100%" alt="إتقان الخليج">
 
-<p align="center">
-  <img src="https://img.shields.io/badge/HTML-CSS-JS-0b1d33?style=for-the-badge" alt="HTML CSS JS">
-  <img src="https://img.shields.io/badge/Supabase-Database-3ECF8E?style=for-the-badge" alt="Supabase">
-  <img src="https://img.shields.io/badge/Gemini-AI_Assistant-e3b341?style=for-the-badge" alt="Gemini">
-</p>
-
----
+<img src="https://img.shields.io/badge/HTML_CSS_JS-e3b341?style=for-the-badge&labelColor=07111f"> <img src="https://img.shields.io/badge/Supabase-3ECF8E?style=for-the-badge&labelColor=07111f"> <img src="https://img.shields.io/badge/Gemini_AI-4285F4?style=for-the-badge&labelColor=07111f">
 
 ## ✨ المميزات
 
-| للعميل | لصاحب الموقع |
-|---|---|
-| 🤖 مساعد ذكي يفهم المشكلة | 📥 إدارة الطلبات وحالاتها |
-| 📷 إرسال صورة المشكلة | 🖼️ عرض صورة المشكلة |
-| 📝 طلب خدمة من داخل المحادثة | ⭐ نشر التقييمات أو إخفاؤها |
-| 🔎 متابعة حالة الطلب | 💬 طلب تقييم عبر واتساب |
-| 🌟 تقييم الخدمة والمساعد | 📝 تعديل محتوى الموقع |
+<table>
+<tr><td align="center" width="33%"><h1>🤖</h1><b>مساعد ذكي</b><br><sub>يفهم المشكلة ويرشد العميل</sub></td><td align="center" width="33%"><h1>📷</h1><b>صورة المشكلة</b><br><sub>العميل يصورها ويرسلها</sub></td><td align="center" width="33%"><h1>📝</h1><b>طلب من المحادثة</b><br><sub>يصل لوحة التحكم</sub></td></tr>
+<tr><td align="center" width="33%"><h1>⭐</h1><b>تقييمات العملاء</b><br><sub>تُنشر بعد موافقتك</sub></td><td align="center" width="33%"><h1>🔎</h1><b>متابعة الطلب</b><br><sub>برقم متابعة خاص</sub></td><td align="center" width="33%"><h1>⚙️</h1><b>لوحة تحكم</b><br><sub>طلبات ومحتوى وتقييمات</sub></td></tr>
+</table>
 
-## 🚀 التشغيل
+## 🧭 رحلة العميل
 
-1. أنشئ مشروعاً على Supabase.
-2. شغّل ملفات `supabase` في **SQL Editor** بالترتيب: `setup` ثم `upgrade` ثم `roles` ثم ملفات `update` حسب أرقامها.
-3. أضف أول مستخدم من **Authentication**، ثم اجعله المالك:
-
-```sql
-insert into public.admins (user_id, role)
-select id, 'owner' from auth.users where email = 'you@example.com';
+```mermaid
+flowchart LR
+  A[💬 يحكي المشكلة] --> B[🤖 المساعد يفهمها] --> C[📝 يرسل الطلب] --> D[🛠️ التنفيذ] --> E[⭐ التقييم]
+  classDef g fill:#0b1d33,stroke:#e3b341,color:#ffe7a3,stroke-width:2px
+  class A,B,C,D,E g
 ```
 
-4. أوقف خيار **Allow new users to sign up**.
-5. ضع رابط المشروع ومفتاح `publishable` في `js/supabase-config.js`.
-6. انشر دالة `chat` وأوقف **Verify JWT**.
-7. ارفع ملفات الموقع على الاستضافة.
+<details>
+<summary><b>🚀 طريقة التشغيل</b></summary>
+<div align="right">
 
-## 🔐 الأسرار
+1. أنشئ مشروعاً على Supabase.
+2. شغّل `setup` ثم `upgrade` ثم `roles` ثم ملفات `update` حسب أرقامها.
+3. أضف مستخدماً واجعله المالك في جدول `admins`، وأوقف التسجيل العام.
+4. ضع الرابط ومفتاح `publishable` في `js/supabase-config.js`.
+5. أضف `GEMINI_API_KEY` في Secrets، وانشر دالة `chat` بدون Verify JWT.
+6. ارفع ملفات الموقع.
 
-| الاسم | الاستخدام |
-|---|---|
-| `GEMINI_API_KEY` | تشغيل المساعد |
-| `ALLOWED_ORIGIN` | قصر المساعد على دومين الموقع (اختياري) |
+</div>
+</details>
 
-> ⚠️ تُحفظ في **Supabase Secrets** فقط، ولا تُكتب في أي ملف. ولا تضع مفتاح `service_role` في الموقع.
+> 🔐 لا تكتب أي مفتاح سري في ملفات المشروع.
 
----
-
-<p align="center">صُنع بإتقان 💛</p>
+**صُنع بإتقان 💛**
 
 </div>
