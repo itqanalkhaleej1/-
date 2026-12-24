@@ -1,67 +1,241 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ar" dir="rtl">
-<head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
-<title>التحقق من الفاتورة | إتقان الخليج</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;font-family:Cairo,'Segoe UI',Tahoma,sans-serif;background:radial-gradient(700px 420px at 50% 0,#e3b34140,transparent),#050a16;color:#1c2a3a;padding:2rem 1rem;line-height:1.8}
-main{max-width:500px;margin:auto;background:#fdfefe;border-radius:26px;padding:2rem 1.5rem;text-align:center;box-shadow:0 30px 80px #0008;border:2px solid #e3b341;outline:1px solid #e3b34166;outline-offset:7px;animation:up .6s both}
-h2.ok,h2.bad{margin:0 0 .5rem;font-size:1.3rem}.ok{color:#157f3b}.bad{color:#b3261e}
-h2.ok::before,h2.bad::before{display:grid;place-items:center;width:86px;height:86px;margin:0 auto .8rem;border-radius:50%;font-size:2.8rem;color:#fff}
-h2.ok::before{content:"✓";background:#157f3b;box-shadow:0 0 0 10px #157f3b22}
-h2.bad::before{content:"✕";background:#b3261e;box-shadow:0 0 0 10px #b3261e22}
-h3{display:inline-block;margin:.5rem;padding:.3rem 1.4rem;border-radius:99px;background:#0b1d33;color:#f5d27a;direction:ltr}
-p{margin:.25rem 0}
-table{width:100%;border-collapse:collapse;margin:1.2rem 0;background:#fbf9f4;border-radius:14px;overflow:hidden}
-td{border-bottom:1px solid #eee5d0;padding:.65rem;text-align:right;overflow-wrap:anywhere}
-table~h2{background:#e3b34126;border-radius:14px;padding:.7rem;color:#0b1d33}
-.dl{width:100%;padding:.9rem;border:0;border-radius:14px;background:linear-gradient(135deg,#f5d27a,#e3b341);color:#0b1d33;font:inherit;font-weight:800;cursor:pointer}
-@keyframes up{from{opacity:0;translate:0 20px}}
-@media print{@page{margin:0}body{background:#fff;padding:12mm;min-height:0}.dl{display:none}main{box-shadow:none;animation:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
-</style>
-</head>
-<body>
-<main id="out">جارٍ التحقق…</main>
-<script src="js/supabase-config.js"></script>
-<script>
-(function () {
-    var S = window.SUPABASE, out = document.getElementById('out');
-    var add = function (tag, text, cls) { var n = document.createElement(tag); n.textContent = text; if (cls) n.className = cls; out.append(n); return n; };
-    var money = function (n) { return n.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ريال'; };
-    var fail = function (t) { out.textContent = ''; add('h2', t, 'bad'); };
-    var token = new URLSearchParams(location.search).get('t') || '';
-    if (!/^[0-9a-f-]{36}$/i.test(token)) return fail('كود الفاتورة غير صحيح');
-    var headers = { apikey: S.anonKey, 'Content-Type': 'application/json' };
-    if (/^eyJ/.test(S.anonKey)) headers.Authorization = 'Bearer ' + S.anonKey;
-    fetch(S.url.replace(/\/+$/, '') + '/rest/v1/rpc/verify_invoice', { method: 'POST', headers: headers, body: JSON.stringify({ p_token: token }) })
-        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-        .then(function (rows) {
-            var x = rows[0];
-            if (x) fetch(S.url.replace(/\/+$/, '') + '/rest/v1/rpc/verify_tech', { method: 'POST', headers: headers, body: JSON.stringify({ p_token: token }) })
-                .then(function (r) { return r.ok ? r.json() : null; })
-                .then(function (tech) { var t = out.querySelector('table'); if (tech && t) { var p = document.createElement('p'); p.textContent = 'الفني: ' + tech; out.insertBefore(p, t); } });
-            if (!x) return fail('الفاتورة غير موجودة أو تم إلغاؤها');
-            out.textContent = '';
-            add('h2', 'تم التحقق من الفاتورة', 'ok');
-            add('p', 'رمز الختم: ' + String(new URLSearchParams(location.search).get('t') || '').replace(/-/g, '').slice(0, 8).toUpperCase());
-            add('p', 'إتقان الخليج');
-            add('h3', 'INV-' + String(x.id).padStart(5, '0'));
-            add('p', 'التاريخ: ' + new Date(x.created_at).toLocaleDateString('ar-EG'));
-            add('p', 'العميل: ' + x.name);
-            var table = add('table', ''), total = 0;
-            x.items.forEach(function (i) {
-                var sum = (Number(i.qty) || 0) * (Number(i.price) || 0), tr = table.insertRow();
-                total += sum;
-                [i.name, '× ' + i.qty, money(sum)].forEach(function (v) { tr.insertCell().textContent = v; });
-            });
-            if (Number(x.discount)) add('p', 'الخصم: ' + money(Number(x.discount)));
-            add('h2', 'الإجمالي: ' + money(total - (Number(x.discount) || 0)));
-            var b = add('button', '⬇️ تحميل PDF', 'dl');
-            b.onclick = function () { document.title = 'INV-' + String(x.id).padStart(5, '0'); window.print(); };
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>التحقق من الفاتورة | إتقان الخليج</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: Cairo, "Segoe UI", Tahoma, sans-serif;
+        background:
+          radial-gradient(700px 420px at 50% 0, #e3b34140, transparent), #050a16;
+        color: #1c2a3a;
+        padding: 2rem 1rem;
+        line-height: 1.8;
+      }
+      main {
+        max-width: 500px;
+        margin: auto;
+        background: #fdfefe;
+        border-radius: 26px;
+        padding: 2rem 1.5rem;
+        text-align: center;
+        box-shadow: 0 30px 80px #0008;
+        border: 2px solid #e3b341;
+        outline: 1px solid #e3b34166;
+        outline-offset: 7px;
+        animation: up 0.6s both;
+      }
+      h2.ok,
+      h2.bad {
+        margin: 0 0 0.5rem;
+        font-size: 1.3rem;
+      }
+      .ok {
+        color: #157f3b;
+      }
+      .bad {
+        color: #b3261e;
+      }
+      h2.ok::before,
+      h2.bad::before {
+        display: grid;
+        place-items: center;
+        width: 86px;
+        height: 86px;
+        margin: 0 auto 0.8rem;
+        border-radius: 50%;
+        font-size: 2.8rem;
+        color: #fff;
+      }
+      h2.ok::before {
+        content: "✓";
+        background: #157f3b;
+        box-shadow: 0 0 0 10px #157f3b22;
+      }
+      h2.bad::before {
+        content: "✕";
+        background: #b3261e;
+        box-shadow: 0 0 0 10px #b3261e22;
+      }
+      h3 {
+        display: inline-block;
+        margin: 0.5rem;
+        padding: 0.3rem 1.4rem;
+        border-radius: 99px;
+        background: #0b1d33;
+        color: #f5d27a;
+        direction: ltr;
+      }
+      p {
+        margin: 0.25rem 0;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 1.2rem 0;
+        background: #fbf9f4;
+        border-radius: 14px;
+        overflow: hidden;
+      }
+      td {
+        border-bottom: 1px solid #eee5d0;
+        padding: 0.65rem;
+        text-align: right;
+        overflow-wrap: anywhere;
+      }
+      table ~ h2 {
+        background: #e3b34126;
+        border-radius: 14px;
+        padding: 0.7rem;
+        color: #0b1d33;
+      }
+      .dl {
+        width: 100%;
+        padding: 0.9rem;
+        border: 0;
+        border-radius: 14px;
+        background: linear-gradient(135deg, #f5d27a, #e3b341);
+        color: #0b1d33;
+        font: inherit;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      @keyframes up {
+        from {
+          opacity: 0;
+          translate: 0 20px;
+        }
+      }
+      @media print {
+        @page {
+          margin: 0;
+        }
+        body {
+          background: #fff;
+          padding: 12mm;
+          min-height: 0;
+        }
+        .dl {
+          display: none;
+        }
+        main {
+          box-shadow: none;
+          animation: none;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="out">جارٍ التحقق…</main>
+    <script src="js/supabase-config.js"></script>
+    <script>
+      (function () {
+        var S = window.SUPABASE,
+          out = document.getElementById("out");
+        var add = function (tag, text, cls) {
+          var n = document.createElement(tag);
+          n.textContent = text;
+          if (cls) n.className = cls;
+          out.append(n);
+          return n;
+        };
+        var money = function (n) {
+          return (
+            n.toLocaleString("en", {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            }) + " ريال"
+          );
+        };
+        var fail = function (t) {
+          out.textContent = "";
+          add("h2", t, "bad");
+        };
+        var token = new URLSearchParams(location.search).get("t") || "";
+        if (!/^[0-9a-f-]{36}$/i.test(token))
+          return fail("كود الفاتورة غير صحيح");
+        var headers = { apikey: S.anonKey, "Content-Type": "application/json" };
+        if (/^eyJ/.test(S.anonKey))
+          headers.Authorization = "Bearer " + S.anonKey;
+        fetch(S.url.replace(/\/+$/, "") + "/rest/v1/rpc/verify_invoice", {
+          method: "POST",
+          headers: headers,
+          body: JSON.stringify({ p_token: token }),
         })
-        .catch(function () { fail('تعذر الاتصال، حاول تاني'); });
-})();
-</script>
-</body>
+          .then(function (r) {
+            if (!r.ok) throw new Error(r.status);
+            return r.json();
+          })
+          .then(function (rows) {
+            var x = rows[0];
+            if (x)
+              fetch(S.url.replace(/\/+$/, "") + "/rest/v1/rpc/verify_tech", {
+                method: "POST",
+                headers: headers,
+                body: JSON.stringify({ p_token: token }),
+              })
+                .then(function (r) {
+                  return r.ok ? r.json() : null;
+                })
+                .then(function (tech) {
+                  var t = out.querySelector("table");
+                  if (tech && t) {
+                    var p = document.createElement("p");
+                    p.textContent = "الفني: " + tech;
+                    out.insertBefore(p, t);
+                  }
+                });
+            if (!x) return fail("الفاتورة غير موجودة أو تم إلغاؤها");
+            out.textContent = "";
+            add("h2", "تم التحقق من الفاتورة", "ok");
+            add(
+              "p",
+              "رمز الختم: " +
+                String(new URLSearchParams(location.search).get("t") || "")
+                  .replace(/-/g, "")
+                  .slice(0, 8)
+                  .toUpperCase(),
+            );
+            add("p", "إتقان الخليج");
+            add("h3", "INV-" + String(x.id).padStart(5, "0"));
+            add(
+              "p",
+              "التاريخ: " + new Date(x.created_at).toLocaleDateString("ar-EG"),
+            );
+            add("p", "العميل: " + x.name);
+            var table = add("table", ""),
+              total = 0;
+            x.items.forEach(function (i) {
+              var sum = (Number(i.qty) || 0) * (Number(i.price) || 0),
+                tr = table.insertRow();
+              total += sum;
+              [i.name, "× " + i.qty, money(sum)].forEach(function (v) {
+                tr.insertCell().textContent = v;
+              });
+            });
+            if (Number(x.discount))
+              add("p", "الخصم: " + money(Number(x.discount)));
+            add("h2", "الإجمالي: " + money(total - (Number(x.discount) || 0)));
+            var b = add("button", "⬇️ تحميل PDF", "dl");
+            b.onclick = function () {
+              document.title = "INV-" + String(x.id).padStart(5, "0");
+              window.print();
+            };
+          })
+          .catch(function () {
+            fail("تعذر الاتصال، حاول تاني");
+          });
+      })();
+    </script>
+    <script src="js/chat.js"></script>
+  </body>
 </html>

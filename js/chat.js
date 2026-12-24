@@ -1,0 +1,219 @@
+(function () {
+  var S = window.SUPABASE || {};
+  if (!S.chat || !S.url) return;
+  var WA = "966579465223", history = [], busy = false;
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    n.className = cls || "";
+    if (text) n.textContent = text;
+    return n;
+  }
+  var btn = el("button", "ch-btn"), box = el("div", "ch-box"),
+    log = el("div", "ch-log"), row = el("div", "ch-row"), input = el("input"),
+    send = el("button", "", "➤"), wa = el("a", "ch-wa", "واتساب");
+  box.hidden = true;
+  input.maxLength = 600;
+  input.placeholder = "اكتب مشكلتك بأي طريقة…";
+  btn.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5Z"/><path d="M9 12h.01M13 12h.01M17 12h.01" stroke-width="2.6" stroke-linecap="round"/></svg>';
+  btn.setAttribute("aria-label", "المساعد الذكي");
+  send.setAttribute("aria-label", "إرسال");
+  var head = el("div", "ch-head"), close = el("button", "ch-x", "✕"), chips = el("div", "ch-chips");
+  close.setAttribute("aria-label", "إغلاق");
+  head.append(el("span", "ch-av", "إ"), el("b", "", "مستشار إتقان"), close);
+  close.onclick = function () { box.hidden = true; };
+  wa.target = "_blank";
+  wa.rel = "noopener";
+  function link(text) {
+    wa.href = "https://wa.me/" + WA + "?text=" + encodeURIComponent(text);
+  }
+  function say(who, text) {
+    log.append(el("p", "ch-" + who, text));
+    log.scrollTop = log.scrollHeight;
+  }
+  link("السلام عليكم، أحتاج خدمة");
+  row.append(input, send);
+  var order = el("button", "ch-act", "📝 اطلب خدمة");
+  order.type = "button";
+  order.onclick = function () { openForm(); };
+  var bar = el("div", "ch-bar");
+  bar.append(order, wa);
+  box.append(head, log, chips, bar, row);
+  document.body.append(box, btn);
+  say("bot", "هلا بك 👋 أنا المساعد الآلي لإتقان الخليج. من فضلك لا تكتب بيانات حساسة. وش المشكلة اللي نقدر نساعدك فيها؟");
+  btn.onclick = function () { box.hidden = !box.hidden; if (!box.hidden) input.focus(); };
+  ["عندي تسريب مياه", "أبغى تنظيف للبيت", "أحتاج دهان"].forEach(function (t) {
+    var c = el("button", "", t);
+    c.onclick = function () { input.value = t; go(); };
+    chips.append(c);
+  });
+  var shown = {}, lastSummary = "", form;
+  function services() {
+    return typeof siteConfig !== "undefined" ? siteConfig.services : [];
+  }
+  function offer(id) {
+    var svc = services().find(function (x) { return x.id === id; });
+    if (!svc || shown[id]) return;
+    shown[id] = true;
+    var page = el("a", "ch-act", "صفحة خدمة " + svc.name);
+    page.href = (location.pathname.indexOf("/services/") > -1 ? "" : "services/") + "service-detail.html?id=" + id;
+    page.target = "_blank";
+    var ask = el("button", "ch-act", "اطلب الخدمة الآن");
+    ask.onclick = function () { openForm(svc.name); };
+    log.append(page, ask);
+    log.scrollTop = log.scrollHeight;
+  }
+  function openForm(service) {
+    if (form) form.remove();
+    form = el("form", "ch-form");
+    function field(name, label, min, max, type) {
+      var i = el("input");
+      i.name = name;
+      i.placeholder = label;
+      i.setAttribute("aria-label", label);
+      i.required = true;
+      i.minLength = min;
+      i.maxLength = max;
+      i.type = type || "text";
+      form.append(i);
+      return i;
+    }
+    var name = field("name", "الاسم", 2, 80), phone = field("phone", "رقم الجوال", 7, 25, "tel"),
+      city = field("city", "المدينة والحي", 2, 160), ok = el("button", "ch-act", "إرسال الطلب");
+    var pick = el("select");
+    pick.setAttribute("aria-label", "الخدمة");
+    pick.required = true;
+    pick.append(new Option("اختر الخدمة", ""));
+    services().forEach(function (x) { pick.append(new Option(x.name, x.name)); });
+    pick.value = service || "";
+    form.append(pick, ok);
+    form.onsubmit = function (e) {
+      e.preventDefault();
+      ok.disabled = true;
+      service = pick.value;
+      var details = lastSummary || history.filter(function (m) { return m.role === "user"; })
+        .map(function (m) { return m.content; }).join(" / ");
+      window.cmsSubmit({ source: "assistant", name: name.value.trim(), phone: phone.value.trim(),
+        city: city.value.trim(), service: service, details: details.slice(0, 500) })
+        .then(function (code) {
+          form.remove();
+          if (pendingPhoto && code) {
+            window.cmsRpc("add_request_photo", { p_code: code, p_phone: phone.value.trim(), p_data: pendingPhoto })
+              .then(function (ok) { if (!ok) throw 0; pendingPhoto = ""; })
+              .catch(function () { say("bot", "الطلب وصل لكن الصورة ما انحفظت، ابعتها لنا على الواتساب."); });
+          }
+          setTimeout(rate, 600);
+          say("bot", "تم استلام طلبك ✓" + (code ? " رقم المتابعة: " + code : ""));
+          link("السلام عليكم، أرسلت طلب " + code + "\nالخدمة: " + service + "\n" + details.slice(0, 500));
+        })
+        .catch(function () { ok.disabled = false; say("bot", "ما قدرنا نرسل الطلب، جرب مرة ثانية أو راسلنا واتساب."); });
+    };
+    log.append(form);
+    log.scrollTop = log.scrollHeight;
+  }
+  var rated = false;
+  function rate() {
+    if (rated) return;
+    rated = true;
+    var card = el("div", "ch-rate"), stars = el("div");
+    card.append(el("b", "", "قيّمنا ⭐ كيف كانت المحادثة؟"), stars);
+    [1, 2, 3, 4, 5].forEach(function (n) {
+      var s = el("button", "", "★");
+      s.type = "button";
+      s.setAttribute("aria-label", n + " من 5");
+      s.onclick = function () {
+        [].forEach.call(stars.children, function (c, i) { c.className = i < n ? "on" : ""; c.disabled = true; });
+        fetch(S.url.replace(/\/+$/, "") + "/rest/v1/chat_ratings", {
+          method: "POST",
+          headers: { apikey: S.anonKey, "Content-Type": "application/json", Prefer: "return=minimal" },
+          body: JSON.stringify({ stars: n }),
+        })
+          .then(function (r) { if (!r.ok) throw 0; card.append(el("small", "", "شكراً لتقييمك 🌟")); })
+          .catch(function () {
+            card.append(el("small", "", "تعذر حفظ التقييم، جرب مرة ثانية."));
+            [].forEach.call(stars.children, function (c) { c.disabled = false; });
+          });
+      };
+      stars.append(s);
+    });
+    var later = el("a", "", "بعد إتمام الخدمة قيّم شغلنا من صفحة متابعة الطلب");
+    later.href = (location.pathname.indexOf("/services/") > -1 ? "../" : "") + "track.html";
+    card.append(later);
+    log.append(card);
+    log.scrollTop = log.scrollHeight;
+  }
+  var photo = "", file = el("input"), clip = el("button", "", "📷");
+  file.type = "file";
+  file.accept = "image/*";
+  file.hidden = true;
+  clip.type = "button";
+  clip.setAttribute("aria-label", "أرفق صورة للمشكلة");
+  clip.onclick = function () { file.click(); };
+  row.prepend(clip, file);
+  file.onchange = function () {
+    var f = file.files[0];
+    if (!f) return;
+    var img = new Image(), url = URL.createObjectURL(f);
+    img.onload = function () {
+      var k = Math.min(1, 1000 / Math.max(img.width, img.height)), c = el("canvas");
+      c.width = img.width * k;
+      c.height = img.height * k;
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      file.value = "";
+      var data = c.toDataURL("image/jpeg", 0.7);
+      if (data.length > 500000) data = c.toDataURL("image/jpeg", 0.4);
+      if (busy) return say("bot", "استنى الرد وبعدين ابعت الصورة.");
+      photo = data;
+      input.value = input.value.trim() || "هذي صورة المشكلة";
+      go();
+    };
+    img.onerror = function () { say("bot", "ما قدرت أفتح الصورة، جرب صورة ثانية."); };
+    img.src = url;
+  };
+  var pendingPhoto = "";
+  function go() {
+    var t = input.value.trim();
+    if (!t || busy) return;
+    busy = true;
+    input.value = "";
+    say("me", t);
+    var image = photo;
+    photo = "";
+    if (image) {
+      pendingPhoto = image;
+      var shot = el("img", "ch-shot");
+      shot.src = image;
+      shot.alt = "صورتك";
+      log.append(shot);
+    }
+    chips.hidden = true;
+    var typing = el("p", "ch-bot ch-typing");
+    typing.append(el("i"), el("i"), el("i"));
+    log.append(typing);
+    log.scrollTop = log.scrollHeight;
+    history.push({ role: "user", content: t });
+    link("السلام عليكم، طلبي: " + history.filter(function (m) { return m.role === "user"; })
+      .map(function (m) { return m.content; }).join(" / ").slice(0, 700));
+    fetch(S.url.replace(/\/+$/, "") + "/functions/v1/chat", {
+      method: "POST",
+      headers: { apikey: S.anonKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: history, image: image.split(",")[1] || "" }),
+    })
+      .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+      .then(function (d) {
+        history.push({ role: "assistant", content: d.reply });
+        say("bot", d.reply);
+        if (d.summary) lastSummary = d.summary;
+        if (d.service) offer(d.service);
+        if (d.summary) {
+          link("السلام عليكم، ملخص طلبي:\n" + d.summary);
+          say("bot", "جهزت ملخص طلبك، اضغط زر الواتساب تحت وأرسله لنا.");
+          rate();
+        }
+      })
+      .catch(function () { say("bot", "المساعد غير متاح الآن، تقدر ترسل طلبك على الواتساب."); })
+      .finally(function () { busy = false; typing.remove(); });
+  }
+  send.onclick = go;
+  input.onkeydown = function (e) { if (e.key === "Enter") go(); };
+})();
