@@ -14,8 +14,25 @@
   box.hidden = true;
   input.maxLength = 600;
   input.placeholder = "اكتب مشكلتك بأي طريقة…";
-  btn.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5Z"/><path d="M9 12h.01M13 12h.01M17 12h.01" stroke-width="2.6" stroke-linecap="round"/></svg>';
-  btn.setAttribute("aria-label", "المساعد الذكي");
+btn.innerHTML = `
+<svg viewBox="0 0 64 64" width="38" height="38"
+fill="none" stroke="currentColor" stroke-width="2.8"
+stroke-linecap="round" stroke-linejoin="round"
+aria-hidden="true">
+
+<path d="M32 9V4"/>
+<circle cx="32" cy="3" r="2" fill="currentColor"/>
+
+<rect x="11" y="16" width="42" height="34" rx="12"/>
+
+<path d="M22 29h.01M42 29h.01" stroke-width="5"/>
+
+<path d="M24 39h16"/>
+<path d="M6 28v10M58 28v10"/>
+
+<path d="M23 50v5M41 50v5"/>
+</svg>
+`;  btn.setAttribute("aria-label", "المساعد الذكي");
   send.setAttribute("aria-label", "إرسال");
   var head = el("div", "ch-head"), close = el("button", "ch-x", "✕"), chips = el("div", "ch-chips");
   close.setAttribute("aria-label", "إغلاق");
@@ -39,6 +56,48 @@
   bar.append(order, wa);
   box.append(head, log, chips, bar, row);
   document.body.append(box, btn);
+
+// ضبط نافذة الشات مع لوحة مفاتيح الموبايل
+function updateChatViewport() {
+    if (!window.visualViewport) return;
+
+    var viewport = window.visualViewport;
+
+    document.documentElement.style.setProperty(
+        "--chat-vv-height",
+        viewport.height + "px"
+    );
+
+    var bottomSpace = Math.max(
+        0,
+        window.innerHeight - viewport.height - viewport.offsetTop
+    );
+
+    document.documentElement.style.setProperty(
+        "--chat-vv-bottom",
+        bottomSpace + "px"
+    );
+}
+
+if (window.visualViewport) {
+    updateChatViewport();
+
+    window.visualViewport.addEventListener(
+        "resize",
+        updateChatViewport
+    );
+
+    window.visualViewport.addEventListener(
+        "scroll",
+        updateChatViewport
+    );
+
+    window.addEventListener(
+        "resize",
+        updateChatViewport
+    );
+}
+
   say("bot", "هلا بك 👋 أنا المساعد الآلي لإتقان الخليج. من فضلك لا تكتب بيانات حساسة. وش المشكلة اللي نقدر نساعدك فيها؟");
   btn.onclick = function () { box.hidden = !box.hidden; if (!box.hidden) input.focus(); };
   ["عندي تسريب مياه", "أبغى تنظيف للبيت", "أحتاج دهان"].forEach(function (t) {
