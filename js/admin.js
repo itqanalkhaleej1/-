@@ -1026,8 +1026,9 @@
           ["name", "البند"],
           ["qty", "الكمية"],
           ["price", "سعر الوحدة"],
+          ["warranty", "الضمان بالشهور (سيبه فاضي لو مفيش)"],
         ],
-        () => ({ name: "", qty: "1", price: "" }),
+        () => ({ name: "", qty: "1", price: "", warranty: "" }),
         "بند جديد",
       ),
       h("div", { className: "card" }, field(d, ["discount", "الخصم (ريال)"])),
@@ -1049,6 +1050,15 @@
       ),
     );
     dirty = false;
+  }
+  function warrantyEnd(start, months) {
+    var n = parseInt(String(months || "").replace(/[٠-٩]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩".indexOf(d); }), 10);
+    if (!(n > 0)) return null;
+    var d = new Date(start), day = d.getDate();
+    d.setMonth(d.getMonth() + n);
+    if (d.getDate() !== day) d.setDate(0);
+    d.setHours(23, 59, 59);
+    return d;
   }
   const invNo = (id) => "INV-" + String(id).padStart(5, "0");
   async function printInvoice(row) {
@@ -1139,13 +1149,14 @@
         h(
           "table",
           {},
-          tr("th", ["البند", "الكمية", "سعر الوحدة", "المبلغ"]),
+          tr("th", ["البند", "الكمية", "سعر الوحدة", "المبلغ", "الضمان حتى"]),
           d.items.map((i) =>
             tr("td", [
               i.name,
               i.qty,
               money(Number(i.price) || 0),
               money((Number(i.qty) || 0) * (Number(i.price) || 0)),
+              warrantyEnd(row.created_at, i.warranty)?.toLocaleDateString("ar-EG") || "بدون",
             ]),
           ),
         ),
