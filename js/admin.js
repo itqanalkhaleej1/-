@@ -1056,6 +1056,8 @@
         })
       : null;
     if (seal) await seal.decode().catch(() => {});
+    const sign = h("img", { src: "images/signature.png", alt: "توقيع المحاسب", style: "width:170px" });
+    await sign.decode().catch(() => {});
     let qr = null;
     if (row.token && window.qrcode) {
       const q = window.qrcode(0, "Q");
@@ -1140,6 +1142,8 @@
             seal,
             qr && h("div", {}, qr, h("p", {}, "امسح الكود للتحقق من الفاتورة")),
           ),
+          h("div", { style: "width:220px;margin-inline-start:auto;text-align:center" },
+            h("b", {}, "توقيع المحاسب"), h("br"), sign),
           h("p", {}, "شكراً لثقتكم بنا"),
           h("p", { dir: "ltr" }, co.phone || siteConfig.phone),
         ),
