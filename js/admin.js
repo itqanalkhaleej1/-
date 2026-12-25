@@ -1056,7 +1056,7 @@
         })
       : null;
     if (seal) await seal.decode().catch(() => {});
-    const sign = h("img", { src: "images/signature.png", alt: "توقيع المحاسب", style: "width:170px" });
+    const sign = h("img", { src: window.SIGNATURE, alt: "توقيع المحاسب", style: "width:100px" });
     await sign.decode().catch(() => {});
     let qr = null;
     if (row.token && window.qrcode) {
@@ -1167,16 +1167,9 @@
         backgroundColor: "#ffffff",
         windowWidth: 794,
       });
-      pdf = new window.jspdf.jsPDF("p", "mm", "a4");
-      const k = Math.min(210 / canvas.width, 297 / canvas.height);
-      pdf.addImage(
-        canvas.toDataURL("image/jpeg", 0.92),
-        "JPEG",
-        (210 - canvas.width * k) / 2,
-        0,
-        canvas.width * k,
-        canvas.height * k,
-      );
+      const tall = (210 * canvas.height) / canvas.width;
+      pdf = new window.jspdf.jsPDF("p", "mm", [210, tall]);
+      pdf.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, 210, tall);
     } catch (e) {
       return toast("تعذر عمل ملف PDF، تأكد من النت وحاول تاني");
     } finally {
