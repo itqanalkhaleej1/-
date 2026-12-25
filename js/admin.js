@@ -672,6 +672,7 @@
         { className: "row" },
         h("div", { className: "grow" }, status),
         h("div", { className: "grow" }, notes),
+        h("button", { type: "button", onclick: () => editRequest(r) }, "✏️ تعديل"),
         h("button", { onclick: () => printList([r]) }, "طباعة"),
         r.status === "done" && r.code
           ? h("button", { type: "button", onclick: () => openWa(r.phone,
@@ -1023,6 +1024,74 @@
     if (d.getDate() !== day) d.setDate(0);
     d.setHours(23, 59, 59);
     return d;
+  }
+  function editRequest(r) {
+    const box = h("div", { className: "sheet", style: "overflow:auto" });
+    const inputs = {};
+    const rows = [
+      ["name", "الاسم"],
+      ["phone", "رقم الجوال"],
+      ["city", "المدينة / العنوان"],
+      ["service", "الخدمة"],
+      ["details", "التفاصيل"],
+    ].map(([key, label]) => {
+      const el = h(key === "details" ? "textarea" : "input", {});
+      el.value = r[key] || "";
+      inputs[key] = el;
+      return h("label", {}, label, el);
+    });
+    const save = h("button", { type: "button", className: "primary grow" }, "حفظ التعديل");
+    save.onclick = async () => {
+      const next = {};
+      for (const k in inputs) next[k] = inputs[k].value.trim();
+      if (next.name.length < 2 || next.phone.replace(/\D/g, "").length < 7)
+        return toast("راجع الاسم ورقم الجوال");
+      save.disabled = true;
+      try {
+        const done = await api("/rest/v1/requests?id=eq." + r.id, {
+          method: "PATCH",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify(next),
+        });
+        if (!done.length) throw new Error("no rows");
+      } catch (e) {
+        console.error(e);
+        save.disabled = false;
+        return toast("تعذر حفظ التعديل");
+      }
+      // لو له فاتورة محفوظة، حدّث بياناتها كمان
+      try {
+        const [inv] = await api("/rest/v1/invoices?request_id=eq." + r.id);
+        if (inv) {
+          const data = { ...inv.data, name: next.name, phone: next.phone, city: next.city };
+          data.items = data.items.map((i) =>
+            i.name === r.service && next.service ? { ...i, name: next.service } : i,
+          );
+          await api("/rest/v1/invoices?id=eq." + inv.id, {
+            method: "PATCH",
+            body: JSON.stringify({ data }),
+          });
+        }
+        toast("اتحفظ التعديل");
+      } catch (e) {
+        console.error(e);
+        toast("الطلب اتعدل، بس الفاتورة ما اتحدثتش. افتحها واحفظها");
+      }
+      Object.assign(r, next);
+      box.remove();
+      show("requests");
+    };
+    box.append(
+      h(
+        "div",
+        { className: "card", style: "max-height:92vh;overflow:auto" },
+        h("b", {}, "تعديل بيانات الطلب"),
+        rows,
+        h("div", { className: "row" }, save,
+          h("button", { type: "button", onclick: () => box.remove() }, "إلغاء")),
+      ),
+    );
+    document.body.append(box);
   }
   const invNo = (id) => "INV-" + String(id).padStart(5, "0");
   async function printInvoice(row) {
