@@ -132,6 +132,9 @@
           print-color-adjust: exact;
         }
       }
+      .wr{border:2px solid #e3b341;border-radius:14px;padding:8px 14px;margin:14px 0;background:#fffaf0;color:#0b1d33}
+      .wr .on{color:#146c3a;font-weight:700}.wr .off{color:#a12626;font-weight:700}
+      @media print{.wr{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
     </style>
   </head>
   <body>
@@ -166,6 +169,15 @@
         var headers = { apikey: S.anonKey, "Content-Type": "application/json" };
         if (/^eyJ/.test(S.anonKey))
           headers.Authorization = "Bearer " + S.anonKey;
+          function warrantyEnd(start, months) {
+          var n = parseInt(String(months || "").replace(/[٠-٩]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩".indexOf(d); }), 10);
+          if (!(n > 0)) return null;
+          var d = new Date(start), day = d.getDate();
+          d.setMonth(d.getMonth() + n);
+          if (d.getDate() !== day) d.setDate(0);
+          d.setHours(23, 59, 59);
+          return d;
+        }
         fetch(S.url.replace(/\/+$/, "") + "/rest/v1/rpc/verify_invoice", {
           method: "POST",
           headers: headers,
@@ -221,6 +233,23 @@
               [i.name, "× " + i.qty, money(sum)].forEach(function (v) {
                 tr.insertCell().textContent = v;
               });
+            });
+            var card = null;
+            x.items.forEach(function (i) {
+              var end = warrantyEnd(x.created_at, i.warranty);
+              if (!end) return;
+              if (!card) {
+                card = add("div", "", "wr");
+                add("h3", "🛡️ الضمان");
+                card.appendChild(out.lastChild);
+              }
+              var left = Math.ceil((end - new Date()) / 86400000),
+                row = document.createElement("p");
+              row.className = left > 0 ? "on" : "off";
+              row.textContent = (left > 0 ? "✅ ساري: " : "❌ منتهي: ") + i.name +
+                " ، حتى " + end.toLocaleDateString("ar-EG", { dateStyle: "long" }) +
+                (left > 0 ? " (باقي " + left + " يوم)" : "");
+              card.appendChild(row);
             });
             if (Number(x.discount))
               add("p", "الخصم: " + money(Number(x.discount)));
