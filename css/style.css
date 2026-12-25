@@ -4151,3 +4151,170 @@ footer::before {
 .ch-links{display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:none}
 .ch-links a{text-align:center;padding:9px 6px;border-radius:12px;border:1px solid var(--accent-color);background:var(--card);color:var(--navy);text-decoration:none;font-size:.9rem;overflow-wrap:anywhere}
 .ch-links a:first-child,.ch-links a:last-child{grid-column:1/-1}
+
+/* =====================================
+   ETQAN CHAT - MOBILE RESPONSIVE
+===================================== */
+
+@media (max-width: 600px) {
+
+    /* نافذة المحادثة */
+    .ch-box {
+        position: fixed !important;
+
+        right: 10px !important;
+        bottom: calc(var(--chat-vv-bottom, 0px) + 10px + env(safe-area-inset-bottom)) !important;
+
+        left: 10px !important;
+        width: auto !important;
+
+        height: min(650px, calc(var(--chat-vv-height, 100dvh) - 20px - env(safe-area-inset-bottom))) !important;
+
+        max-height: none !important;
+        min-height: 0 !important;
+
+        border-radius: 22px !important;
+        overflow: hidden !important;
+
+        box-shadow: 0 10px 45px rgba(0, 0, 0, .22) !important;
+
+        display: flex;
+        flex-direction: column;
+    }
+
+    /* رأس المحادثة */
+    .ch-head {
+        flex: 0 0 auto;
+        padding: 12px 15px !important;
+        min-height: 62px;
+    }
+
+    .ch-av {
+        width: 38px;
+        height: 38px;
+        flex-shrink: 0;
+    }
+
+    .ch-head b {
+        font-size: 15px;
+    }
+
+    .ch-x {
+        width: 38px;
+        height: 38px;
+        display: grid;
+        place-items: center;
+    }
+
+    /* منطقة الرسائل */
+    .ch-log {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto !important;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        padding: 12px !important;
+        gap: 9px;
+    }
+
+    .ch-log p {
+        max-width: 88%;
+        font-size: 14px;
+        line-height: 1.8;
+        padding: 10px 12px;
+    }
+
+    /* الاقتراحات */
+    .ch-chips {
+        flex: 0 0 auto;
+        padding: 5px 10px 8px;
+        gap: 6px;
+    }
+
+    .ch-chips button {
+        font-size: 12px;
+        padding: 7px 11px;
+    }
+
+    /* شريط الطلب والواتساب */
+    .ch-bar {
+        flex: 0 0 auto;
+        padding: 5px 10px 8px;
+        gap: 7px;
+    }
+
+    .ch-act,
+    .ch-wa {
+        font-size: 13px;
+        padding: 10px 6px;
+    }
+
+    /* منطقة الكتابة */
+    .ch-row {
+        flex: 0 0 auto;
+        align-items: center;
+        padding: 9px 10px;
+        padding-bottom: max(9px, env(safe-area-inset-bottom));
+        gap: 7px;
+        background: var(--paper);
+    }
+
+    .ch-row input {
+        min-width: 0;
+        width: 100%;
+        height: 44px;
+        font-size: 16px !important;
+        padding: 10px 13px;
+    }
+
+    .ch-row button {
+        flex: 0 0 42px;
+        width: 42px;
+        height: 42px;
+    }
+
+    /* إخفاء زر الروبوت أثناء فتح المحادثة */
+    .ch-box:not([hidden]) + .ch-btn {
+        visibility: hidden;
+        pointer-events: none;
+    }
+
+    /* الصور */
+    .ch-shot {
+        max-width: 75%;
+    }
+
+    /* نموذج الطلب */
+    .ch-form {
+        gap: 8px;
+        padding-bottom: 5px;
+    }
+
+    .ch-form input,
+    .ch-form select {
+        min-height: 43px;
+        font-size: 16px;
+    }
+
+}
+
+/* شاشات الموبايل الصغيرة */
+@media (max-width: 380px) {
+    .ch-head {
+        padding: 10px 12px !important;
+    }
+
+    .ch-log {
+        padding: 9px !important;
+    }
+
+    .ch-log p {
+        font-size: 13px;
+    }
+
+    .ch-act,
+    .ch-wa {
+        font-size: 12px;
+    }
+}
+
