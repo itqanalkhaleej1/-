@@ -39,6 +39,49 @@
   bar.append(order, wa);
   box.append(head, log, chips, bar, row);
   document.body.append(box, btn);
+  
+// ضبط نافذة الشات مع لوحة مفاتيح الموبايل
+function updateChatViewport() {
+    if (!window.visualViewport) return;
+
+    var viewport = window.visualViewport;
+
+    document.documentElement.style.setProperty(
+        "--chat-vv-height",
+        viewport.height + "px"
+    );
+
+    var bottomSpace = Math.max(
+        0,
+        window.innerHeight - viewport.height - viewport.offsetTop
+    );
+
+    document.documentElement.style.setProperty(
+        "--chat-vv-bottom",
+        bottomSpace + "px"
+    );
+}
+
+if (window.visualViewport) {
+    updateChatViewport();
+
+    window.visualViewport.addEventListener(
+        "resize",
+        updateChatViewport
+    );
+
+    window.visualViewport.addEventListener(
+        "scroll",
+        updateChatViewport
+    );
+
+    window.addEventListener(
+        "resize",
+        updateChatViewport
+    );
+}
+
+  
   say("bot", "هلا بك 👋 أنا المساعد الآلي لإتقان الخليج. من فضلك لا تكتب بيانات حساسة. وش المشكلة اللي نقدر نساعدك فيها؟");
   btn.onclick = function () { box.hidden = !box.hidden; if (!box.hidden) { input.focus(); readSite(); } };
   ["عندي تسريب مياه", "أبغى تنظيف للبيت", "أحتاج دهان"].forEach(function (t) {
