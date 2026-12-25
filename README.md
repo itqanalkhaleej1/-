@@ -11,4 +11,3 @@
 <img src="journey.svg" width="100%" alt="رحلة العميل">
 
 </div>
-.

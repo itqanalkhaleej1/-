@@ -14,50 +14,13 @@
   box.hidden = true;
   input.maxLength = 600;
   input.placeholder = "اكتب مشكلتك بأي طريقة…";
-btn.innerHTML = `
-<svg viewBox="0 0 64 64" width="38" height="38"
-fill="none" stroke="currentColor" stroke-width="2.8"
-stroke-linecap="round" stroke-linejoin="round"
-aria-hidden="true">
-
-<path d="M32 9V4"/>
-<circle cx="32" cy="3" r="2" fill="currentColor"/>
-
-<rect x="11" y="16" width="42" height="34" rx="12"/>
-
-<path d="M22 29h.01M42 29h.01" stroke-width="5"/>
-
-<path d="M24 39h16"/>
-<path d="M6 28v10M58 28v10"/>
-
-<path d="M23 50v5M41 50v5"/>
-</svg>
-`;  btn.setAttribute("aria-label", "المساعد الذكي");
+  btn.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5Z"/><path d="M9 12h.01M13 12h.01M17 12h.01" stroke-width="2.6" stroke-linecap="round"/></svg>';
+  btn.setAttribute("aria-label", "المساعد الذكي");
   send.setAttribute("aria-label", "إرسال");
   var head = el("div", "ch-head"), close = el("button", "ch-x", "✕"), chips = el("div", "ch-chips");
   close.setAttribute("aria-label", "إغلاق");
-var avatar = el("span", "ch-av");
-
-avatar.innerHTML = `
-<svg viewBox="0 0 64 64" width="27" height="27"
-fill="none" stroke="currentColor" stroke-width="3"
-stroke-linecap="round" stroke-linejoin="round"
-aria-hidden="true">
-
-<path d="M32 9V4"/>
-<circle cx="32" cy="3" r="2" fill="currentColor"/>
-
-<rect x="11" y="16" width="42" height="34" rx="12"/>
-
-<path d="M22 29h.01M42 29h.01" stroke-width="5"/>
-<path d="M24 39h16"/>
-<path d="M6 28v10M58 28v10"/>
-<path d="M23 50v5M41 50v5"/>
-
-</svg>
-`;
-
-head.append(avatar, el("b", "", "مستشار إتقان"), close);  close.onclick = function () { box.hidden = true; };
+  head.append(el("span", "ch-av", "إ"), el("b", "", "مستشار إتقان"), close);
+  close.onclick = function () { box.hidden = true; };
   wa.target = "_blank";
   wa.rel = "noopener";
   function link(text) {
@@ -76,50 +39,8 @@ head.append(avatar, el("b", "", "مستشار إتقان"), close);  close.oncli
   bar.append(order, wa);
   box.append(head, log, chips, bar, row);
   document.body.append(box, btn);
-
-// ضبط نافذة الشات مع لوحة مفاتيح الموبايل
-function updateChatViewport() {
-    if (!window.visualViewport) return;
-
-    var viewport = window.visualViewport;
-
-    document.documentElement.style.setProperty(
-        "--chat-vv-height",
-        viewport.height + "px"
-    );
-
-    var bottomSpace = Math.max(
-        0,
-        window.innerHeight - viewport.height - viewport.offsetTop
-    );
-
-    document.documentElement.style.setProperty(
-        "--chat-vv-bottom",
-        bottomSpace + "px"
-    );
-}
-
-if (window.visualViewport) {
-    updateChatViewport();
-
-    window.visualViewport.addEventListener(
-        "resize",
-        updateChatViewport
-    );
-
-    window.visualViewport.addEventListener(
-        "scroll",
-        updateChatViewport
-    );
-
-    window.addEventListener(
-        "resize",
-        updateChatViewport
-    );
-}
-
   say("bot", "هلا بك 👋 أنا المساعد الآلي لإتقان الخليج. من فضلك لا تكتب بيانات حساسة. وش المشكلة اللي نقدر نساعدك فيها؟");
-  btn.onclick = function () { box.hidden = !box.hidden; if (!box.hidden) input.focus(); };
+  btn.onclick = function () { box.hidden = !box.hidden; if (!box.hidden) { input.focus(); readSite(); } };
   ["عندي تسريب مياه", "أبغى تنظيف للبيت", "أحتاج دهان"].forEach(function (t) {
     var c = el("button", "", t);
     c.onclick = function () { input.value = t; go(); };
@@ -250,6 +171,50 @@ if (window.visualViewport) {
     img.src = url;
   };
   var pendingPhoto = "";
+  var ASK = /واتس|وتس|تيك|انستا|إنستا|انستغرام|سناب|سوشيال|تواصل|اتواصل|اتصل|تليفون|تلفون|رقمكم|رقمك|رقم (بت|التواصل|الشرك|للتواصل)|حسابكم|حساباتكم|صفحتكم|whats|tik|insta|snap|phone|contact/i;
+  function contacts() {
+    var c = typeof siteConfig !== "undefined" ? siteConfig : {}, so = c.social || {},
+      num = String(c.whatsapp || WA).replace(/\D/g, ""), tel = c.phone || "+" + WA,
+      wrap = el("div", "ch-links");
+    [["📞 اتصال " + tel, "tel:" + tel],
+      ["💬 واتساب", "https://wa.me/" + num],
+      ["📸 انستقرام", so.instagram],
+      ["🎵 تيك توك", so.tiktok],
+      ["👻 سناب شات", so.snapchat],
+      ["📄 صفحة تواصل معنا", (location.pathname.indexOf("/services/") > -1 ? "../" : "") + "contact.html"],
+    ].forEach(function (x) {
+      if (!x[1]) return;
+      var a = el("a", "", x[0]);
+      a.href = x[1];
+      a.target = "_blank";
+      a.rel = "noopener";
+      wrap.append(a);
+    });
+    log.append(wrap);
+    log.scrollTop = log.scrollHeight;
+  }
+  var siteText;
+  function readSite() {
+    if (siteText) return siteText;
+    var base = location.pathname.indexOf("/services/") > -1 ? "../" : "", seen = {};
+    var pages = ["contact", "index", "about", "services", "consultation", "gallery", "track", "verify"];
+    siteText = Promise.all(pages.map(function (p) {
+      return fetch(base + p + ".html")
+        .then(function (r) { return r.ok ? r.text() : ""; })
+        .catch(function () { return ""; });
+    })).then(function (all) {
+      var out = [];
+      all.forEach(function (html, i) {
+        var doc = new DOMParser().parseFromString(html, "text/html");
+        doc.querySelectorAll("h1,h2,h3,h4,p,li,summary,address,td").forEach(function (n) {
+          var t = n.textContent.replace(/\s+/g, " ").trim();
+          if (t.length > 8 && !seen[t]) { seen[t] = 1; out.push("[" + pages[i] + "] " + t); }
+        });
+      });
+      return out.join("\n").slice(0, 9000);
+    });
+    return siteText;
+  }
   function go() {
     var t = input.value.trim();
     if (!t || busy) return;
@@ -266,6 +231,16 @@ if (window.visualViewport) {
       log.append(shot);
     }
     chips.hidden = true;
+    var asked = ASK.test(t);
+    // سؤال تواصل قصير: نرد فوراً بالروابط من غير ما ننتظر الذكاء الاصطناعي
+    if (asked && !image && t.length <= 60) {
+      var answer = "أكيد 👌 هذي كل طرق التواصل معنا:";
+      history.push({ role: "assistant", content: answer });
+      say("bot", answer);
+      contacts();
+      busy = false;
+      return;
+    }
     var typing = el("p", "ch-bot ch-typing");
     typing.append(el("i"), el("i"), el("i"));
     log.append(typing);
@@ -273,15 +248,16 @@ if (window.visualViewport) {
     history.push({ role: "user", content: t });
     link("السلام عليكم، طلبي: " + history.filter(function (m) { return m.role === "user"; })
       .map(function (m) { return m.content; }).join(" / ").slice(0, 700));
-    fetch(S.url.replace(/\/+$/, "") + "/functions/v1/chat", {
+    readSite().then(function (site) { return fetch(S.url.replace(/\/+$/, "") + "/functions/v1/chat", {
       method: "POST",
       headers: { apikey: S.anonKey, "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: history, image: image.split(",")[1] || "" }),
-    })
+      body: JSON.stringify({ messages: history, image: image.split(",")[1] || "", site: site }),
+    }); })
       .then(function (r) { if (!r.ok) throw 0; return r.json(); })
       .then(function (d) {
         history.push({ role: "assistant", content: d.reply });
         say("bot", d.reply);
+        if (asked) contacts();
         if (d.summary) lastSummary = d.summary;
         if (d.service) offer(d.service);
         if (d.summary) {
