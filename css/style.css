@@ -4706,3 +4706,25 @@ footer::before {
         font-size: 12px;
     }
 }
+
+/* AI Robot Header Avatar */
+
+.ch-av {
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+
+    display: grid;
+    place-items: center;
+
+    background: linear-gradient(145deg, #17395f, #07182b);
+    color: #f7d98a;
+
+    border: 1.5px solid #f7d98a;
+    box-shadow: 0 0 10px rgba(247, 217, 138, .2);
+}
+
+.ch-av svg {
+    display: block;
+}
