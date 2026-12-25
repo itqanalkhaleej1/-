@@ -738,42 +738,6 @@
       "noopener",
     );
   };
-  const sealImage = (code, company, no, amount) => {
-    const esc = (t) =>
-      String(t).replace(/[<>&"]/g, (c) => `&#${c.charCodeAt(0)};`);
-    const seed = parseInt(code, 16) || 1;
-    const wave = (r, amp, k, phase) =>
-      Array.from({ length: 721 }, (_, i) => {
-        const t = (i * Math.PI) / 360,
-          d = r + amp * Math.sin(k * t + phase);
-        return (
-          (i ? "L" : "M") +
-          (150 + d * Math.cos(t)).toFixed(1) +
-          " " +
-          (150 + d * Math.sin(t)).toFixed(1)
-        );
-      }).join("");
-    const rings =
-      [0, 1, 2, 3]
-        .map(
-          (i) =>
-            `<path d="${wave(132, 8, 24 + (seed % 23), (i * Math.PI) / 2)}"/>`,
-        )
-        .join("") +
-      [0, 1, 2]
-        .map(
-          (i) =>
-            `<path d="${wave(82, 6, 17 + ((seed >>> 8) % 19), i * 2.1)}"/>`,
-        )
-        .join("");
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300" font-family="Cairo,Tahoma,Arial" font-weight="700" fill="#173a7a">
-<g fill="none" stroke="#173a7a" stroke-width=".6">${rings}<circle cx="150" cy="150" r="145" stroke-width="3"/><circle cx="150" cy="150" r="120" stroke-width="1.5"/><circle cx="150" cy="150" r="92" stroke-width="1.5"/></g>
-<path id="top" d="M45 150A105 105 0 0 1 255 150" fill="none"/><path id="low" d="M39 150A111 111 0 0 0 261 150" fill="none"/>
-<text font-size="19" text-anchor="middle" direction="rtl"><textPath href="#top" startOffset="50%">${esc(company)}</textPath></text>
-<text font-size="12" text-anchor="middle" letter-spacing="1" direction="ltr"><textPath href="#low" startOffset="50%">${esc((no + " • " + code + " • ").repeat(2))}</textPath></text>
-<g text-anchor="middle" direction="rtl"><text x="150" y="128" font-size="15">فاتورة معتمدة</text><text x="150" y="157" font-size="17">${esc(amount)}</text><text x="150" y="184" font-size="15" direction="ltr">${code}</text></g></svg>`;
-    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-  };
   const phoneKey = (p) => p.replace(/\D/g, "").slice(-9);
   const day = (d) => new Date(d).toDateString();
   const toLocal = (d) => {
@@ -1088,19 +1052,19 @@
             money(total - off),
           ),
           alt: "ختم",
-          style: "width:190px;height:190px;transform:rotate(-8deg)",
+          style: "width:200px;height:200px",
         })
       : null;
     if (seal) await seal.decode().catch(() => {});
     let qr = null;
     if (row.token && window.qrcode) {
-      const q = window.qrcode(0, "M");
+      const q = window.qrcode(0, "Q");
       q.addData(new URL("verify.html?t=" + row.token, location.href).href);
       q.make();
       qr = h("img", {
-        src: q.createDataURL(5, 8),
+        src: q.createDataURL(10, 20),
         alt: "QR",
-        style: "width:120px;height:120px",
+        style: "width:170px;height:170px;image-rendering:pixelated",
       });
     }
     const line = (k, v, cls) =>
@@ -1172,14 +1136,10 @@
           { className: "inv-foot" },
           h(
             "div",
-            {
-              style:
-                "display:flex;justify-content:center;align-items:center;gap:60px",
-            },
+            { style: "display:flex;justify-content:space-around;align-items:center;border:2px solid #e3b341;border-radius:16px;padding:14px;margin-bottom:10px" },
             seal,
-            qr,
+            qr && h("div", {}, qr, h("p", {}, "امسح الكود للتحقق من الفاتورة")),
           ),
-          qr && h("p", {}, "امسح الكود للتحقق من الفاتورة"),
           h("p", {}, "شكراً لثقتكم بنا"),
           h("p", { dir: "ltr" }, co.phone || siteConfig.phone),
         ),
