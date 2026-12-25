@@ -36,8 +36,28 @@ aria-hidden="true">
   send.setAttribute("aria-label", "إرسال");
   var head = el("div", "ch-head"), close = el("button", "ch-x", "✕"), chips = el("div", "ch-chips");
   close.setAttribute("aria-label", "إغلاق");
-  head.append(el("span", "ch-av", "إ"), el("b", "", "مستشار إتقان"), close);
-  close.onclick = function () { box.hidden = true; };
+var avatar = el("span", "ch-av");
+
+avatar.innerHTML = `
+<svg viewBox="0 0 64 64" width="27" height="27"
+fill="none" stroke="currentColor" stroke-width="3"
+stroke-linecap="round" stroke-linejoin="round"
+aria-hidden="true">
+
+<path d="M32 9V4"/>
+<circle cx="32" cy="3" r="2" fill="currentColor"/>
+
+<rect x="11" y="16" width="42" height="34" rx="12"/>
+
+<path d="M22 29h.01M42 29h.01" stroke-width="5"/>
+<path d="M24 39h16"/>
+<path d="M6 28v10M58 28v10"/>
+<path d="M23 50v5M41 50v5"/>
+
+</svg>
+`;
+
+head.append(avatar, el("b", "", "مستشار إتقان"), close);  close.onclick = function () { box.hidden = true; };
   wa.target = "_blank";
   wa.rel = "noopener";
   function link(text) {
