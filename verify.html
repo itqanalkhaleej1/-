@@ -135,11 +135,21 @@
       .wr{border:2px solid #e3b341;border-radius:14px;padding:8px 14px;margin:14px 0;background:#fffaf0;color:#0b1d33}
       .wr .on{color:#146c3a;font-weight:700}.wr .off{color:#a12626;font-weight:700}
       @media print{.wr{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+      .seal{display:block;width:min(220px,70%);height:auto;margin:10px auto}
+      table{width:100%;border-collapse:collapse;font-size:.92rem}
+      td{padding:10px 6px;border-bottom:1px solid #eadfbd;overflow-wrap:anywhere}
+      tr:nth-child(odd) td{background:#faf7ee}
+      @media(max-width:600px){body{padding:1.2rem .8rem}main{padding:1.4rem .9rem;outline:0}}
+      main{border-top:10px solid #0b1d33}
+      h3{background:#0b1d33;color:#f5d27a;border-radius:10px;padding:8px;margin:14px 0 8px}
+      table{border:1px solid #e3b341;margin:12px 0}
+      h2:last-of-type{background:#0b1d33;color:#f5d27a;border-radius:12px;padding:12px}
     </style>
   </head>
   <body>
     <main id="out">جارٍ التحقق…</main>
     <script src="js/supabase-config.js"></script>
+    <script src="js/seal.js?v=1"></script>
     <script>
       (function () {
         var S = window.SUPABASE,
@@ -218,6 +228,13 @@
                   .toUpperCase(),
             );
             add("p", "إتقان الخليج");
+            var seal = add("img", "", "seal");
+            seal.alt = "ختم إتقان الخليج";
+            seal.src = window.sealImage(
+              String(token).replace(/-/g, "").slice(0, 8).toUpperCase(),
+              "إتقان الخليج", "INV-" + String(x.id).padStart(5, "0"),
+              (x.items.reduce(function (t, i) { return t + (Number(i.qty) || 0) * (Number(i.price) || 0); }, 0) -
+                (Number(x.discount) || 0)).toLocaleString("en", { minimumFractionDigits: 2 }) + " ريال");
             add("h3", "INV-" + String(x.id).padStart(5, "0"));
             add(
               "p",

@@ -595,6 +595,47 @@
 #print .inv tr:nth-child(even) td{background:#faf8f2}
 #print .inv-sum .inv-total{font-size:21px;border:2px solid #e3b341}
       }
+      /* ستايل الفاتورة الفخم */
+#print.shot .inv{border:2px solid #0b1d33;outline:1px solid #c9a24a;outline-offset:-8px;padding:30px 30px 24px;font-family:Cairo,Tahoma,sans-serif}
+#print.shot .inv-head{background:#fff;color:#0b1d33;border-radius:0;padding:0 0 18px;border-bottom:3px double #c9a24a}
+#print.shot .inv-head h1{color:#0b1d33;font-size:30px;margin:0}
+#print.shot .inv-head p{color:#9a7420;margin:4px 0 0}
+#print.shot .inv-head img{width:96px;height:96px;border:2px solid #c9a24a;border-radius:50%;padding:6px}
+#print.shot .inv-meta{gap:16px;margin:22px 0}
+#print.shot .inv-meta>div{flex:1;background:#fff;border:0;border-radius:0;border-inline-start:5px solid #c9a24a;padding:2px 14px;min-width:0}
+#print.shot .inv-meta>div:last-child{border-inline-start-color:#0b1d33}
+#print.shot .inv-meta small{color:#9a7420;font-weight:700;font-size:13px}
+#print.shot .inv table{border:1px solid #0b1d33}
+#print.shot .inv th{background:#0b1d33;color:#f5d27a;padding:12px 8px;text-align:center}
+#print.shot .inv td{text-align:center;border-bottom:1px solid #e8ddba;padding:12px 8px}
+#print.shot .inv td:first-child{text-align:start;font-weight:700}
+#print.shot .inv tr:nth-child(even) td{background:#fbf8ee}
+#print.shot .inv-sum{width:50%;border:1px solid #c9a24a;border-radius:10px;overflow:hidden}
+#print.shot .inv-sum div{padding:9px 16px;border-bottom:1px solid #eee3c2}
+#print.shot .inv-sum .inv-total{background:#0b1d33;color:#f5d27a;border:0;border-radius:0;font-size:22px;padding:14px 16px}
+#print.shot .inv-foot{margin-top:30px;border-top:0;padding-top:0}
+#print.shot .inv-foot>p{margin:4px 0;color:#0b1d33}
+      @media print{
+#print .inv{border:2px solid #0b1d33;outline:1px solid #c9a24a;outline-offset:-8px;padding:30px 30px 24px;font-family:Cairo,Tahoma,sans-serif}
+#print .inv-head{background:#fff;color:#0b1d33;border-radius:0;padding:0 0 18px;border-bottom:3px double #c9a24a}
+#print .inv-head h1{color:#0b1d33;font-size:30px;margin:0}
+#print .inv-head p{color:#9a7420;margin:4px 0 0}
+#print .inv-head img{width:96px;height:96px;border:2px solid #c9a24a;border-radius:50%;padding:6px}
+#print .inv-meta{gap:16px;margin:22px 0}
+#print .inv-meta>div{flex:1;background:#fff;border:0;border-radius:0;border-inline-start:5px solid #c9a24a;padding:2px 14px;min-width:0}
+#print .inv-meta>div:last-child{border-inline-start-color:#0b1d33}
+#print .inv-meta small{color:#9a7420;font-weight:700;font-size:13px}
+#print .inv table{border:1px solid #0b1d33}
+#print .inv th{background:#0b1d33;color:#f5d27a;padding:12px 8px;text-align:center}
+#print .inv td{text-align:center;border-bottom:1px solid #e8ddba;padding:12px 8px}
+#print .inv td:first-child{text-align:start;font-weight:700}
+#print .inv tr:nth-child(even) td{background:#fbf8ee}
+#print .inv-sum{width:50%;border:1px solid #c9a24a;border-radius:10px;overflow:hidden}
+#print .inv-sum div{padding:9px 16px;border-bottom:1px solid #eee3c2}
+#print .inv-sum .inv-total{background:#0b1d33;color:#f5d27a;border:0;border-radius:0;font-size:22px;padding:14px 16px}
+#print .inv-foot{margin-top:30px;border-top:0;padding-top:0}
+#print .inv-foot>p{margin:4px 0;color:#0b1d33}
+      }
       .sheet {
         position: fixed;
         inset: 0;
@@ -688,6 +729,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="js/admin.js?v=18"></script>
+    <script src="js/seal.js?v=1"></script>
+    <script src="js/admin.js?v=20"></script>
   </body>
 </html>
